@@ -1,0 +1,16 @@
+# Secrets and keys
+.env
+.env.*
+*.pem
+*.key
+
+# Eval data (pinned by hash, downloaded locally)
+evals/data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Go build output
+/bin/

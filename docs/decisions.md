@@ -1,0 +1,147 @@
+# Decisions
+
+One entry per decision. Changing one: add a new entry "Replaces Dxxx", and add "Replaced by Dyyy" to the old one. Never rewrite an old entry.
+Format: **Why** · **Rejected** · **Changes if** (when known). Entries D001–D026 were made before the first commit.
+
+## D001 · 2026-12-20 · Go core + Python sidecar
+Why: RE2 regex, one static binary, crash isolation; pdfium and ONNX are mature in Python.
+Rejected: Python only.
+
+## D002 · 2026-12-20 · Public repo, Apache-2.0 from day 1
+Why: a security tool should be open to audit; permissive license.
+Rejected: private until polished.
+
+## D003 · 2026-12-20 · Sidecar over HTTP
+Why: only 2 localhost endpoints (`/pdf/scan`, `/classify`).
+Rejected: gRPC.
+
+## D004 · 2026-12-20 · Raw JSON-RPC stdio proxy
+Why: only 2 methods to inspect; no SDK needed for that.
+Rejected: MCP SDK; Streamable HTTP (deferred).
+
+## D005 · 2026-12-20 · stdlib `net/http` routing
+Why: Go 1.22+ has method-based routes.
+Rejected: a router library.
+
+## D006 · 2026-12-20 · RE2-only rules
+Why: no ReDoS from crafted input.
+Rejected: backtracking regex.
+
+## D007 · 2026-12-20 · Signals add points + evidence; cap 100; two thresholds
+Why: every verdict is explainable; thresholds are tuned without touching signals.
+Rejected: a single model score.
+
+## D008 · 2026-12-20 · Hard blocks for a pin change and for exfiltration
+Why: certain cases don't depend on a score.
+Rejected: scoring them.
+
+## D009 · 2026-12-20 · Sidecar down → `review` + `sidecar_unavailable`
+Why: never a silent allow.
+Rejected: fail open.
+
+## D010 · 2026-12-20 · Classifier and judge can only escalate
+Why: a fooled model can't clear a hit.
+Rejected: model veto.
+
+## D011 · 2026-12-20 · Content-hash scan ID + upsert
+Why: idempotency.
+Rejected: random UUID.
+
+## D012 · 2026-12-20 · Queue only from v2
+Why: first measured number sooner.
+Rejected: a queue on day 1.
+Replaced by D033.
+
+## D013 · 2026-12-20 · Redis Streams
+Why: consumer groups and acks in one container.
+Rejected: Kafka, RabbitMQ.
+
+## D014 · 2026-12-20 · Ack after commit, at-least-once, `noeviction`
+Why: 0 lost, 0 counted twice.
+Rejected: broker-level exactly-once.
+
+## D015 · 2026-12-20 · Postgres via pgx + goose
+Why: known, jsonb, upserts.
+Rejected: an ORM; SQLite.
+
+## D016 · 2026-12-20 · PDF ink check (differential rendering)
+Why: catches hidden text whatever the hiding trick.
+Rejected: one heuristic per trick.
+
+## D017 · 2026-12-20 · Classifier: protectai/deberta-v3-base-prompt-injection-v2 (ONNX)
+Why: Apache-2.0, not gated, runs on CPU.
+Rejected: fine-tuning up front; Prompt Guard 2 (gated license).
+Changes if: the v3 error analysis shows it's needed.
+
+## D018 · 2026-12-20 · onnxruntime + tokenizers on CPU
+Why: no PyTorch in the image.
+Rejected: PyTorch.
+
+## D019 · 2026-12-20 · Datasets: LLMail-Inject, BIPIA email, NotInject, MCPTox, synthetic PDFs; pinned by revision + SHA-256
+Why: public, licensed (MIT, CC BY 4.0), reproducible.
+Rejected: unpinned downloads; InjecAgent.
+
+## D020 · 2026-12-20 · Group splits + sealed holdout, run once per version
+Why: honest numbers; no families leaking across the split.
+Rejected: random split.
+
+## D021 · 2026-12-20 · Wilson intervals, hand-written (numpy)
+Why: no scikit-learn dependency.
+Rejected: bootstrap.
+
+## D022 · 2026-12-20 · LLMail sampled to ~15k
+Why: a full eval runs in under 20 min.
+Rejected: all ~462k rows (HF count; the "208k" figure in older notes is wrong).
+
+## D023 · 2026-12-20 · Canonical-JSON pin hash
+Why: whitespace changes don't raise alarms.
+Rejected: hashing raw bytes.
+
+## D024 · 2026-12-20 · Tool capability labels live in the policy
+Why: MCP doesn't declare capabilities reliably.
+Rejected: trusting tool annotations.
+
+## D025 · 2026-12-20 · Local Docker Compose, $0, no AWS
+Why: scope.
+Rejected: Lambda + Terraform.
+Changes if: a user needs a cloud deployment.
+
+## D026 · 2026-12-20 · End-to-end agent benchmark
+Why: the one result that sets Fend apart: attack success raw vs defensive prompt vs Fend, on small local models.
+Rejected: detector numbers only.
+
+## D027 · 2026-12-21 · Runs fully locally with no paid services
+Why: anyone can run Fend and reproduce every number for free. The agent benchmark stays at three arms (raw, defensive prompt, Fend) on local models.
+Rejected: a paid frontier model as a fourth arm.
+
+## D028 · 2026-12-21 · Thin end-to-end slice first, then iterate on dev numbers
+Why: a measured number by day 4 instead of week 2; each later change is one idea, measured on dev, kept or rejected here with the reason.
+Rejected: building each feature fully before the next.
+
+## D029 · 2026-12-21 · First user: a developer using an MCP client
+Why: trying it means changing one line of config in Claude Desktop or Claude Code; a blocked rug pull is easy to see. The proxy comes right after the core engine.
+Rejected: teams integrating the API first (more work and more trust needed before the first try).
+
+## D030 · 2026-12-21 · `review` in the proxy passes the call through and logs it with evidence
+Why: only certain cases block. Stopping the agent on unclear cases would break normal work.
+Rejected: pausing every unclear call for human approval in v0.1.
+
+## D031 · 2026-12-21 · Clean emails: ~5,000 sampled from Enron, split by mailbox owner
+Why: about 440 clean examples (BIPIA clean emails + NotInject) can't support a 1% FPR claim: 4 errors in 440 gives a 95% range of 0.35–2.3%. With 5,000 the range is about 0.7–1.3%.
+Rejected: dropping the FPR claim; SpamAssassin ham (smaller, less business email).
+Changes if: a modern, consented email corpus becomes available (Enron is from 2001: a known limitation).
+
+## D032 · 2026-12-21 · Exfiltration: one server in v0.1, across servers in v1.0
+Why: an MCP client starts one proxy per server, so no single proxy sees "read on server A, send on server B". In v1.0 the proxies report session events to `fendd`.
+Rejected: shared state between proxies in v0.1.
+
+## D033 · 2026-12-21 · Queue and workers in v1.0
+Replaces D012. Why: v0.2 goes to PDFs and the classifier, which move accuracy; the queue is reliability work for v1.0.
+
+## D034 · 2026-12-21 · LLM judge, receipts, Grafana and load test are built only if measurements justify them
+Why: accuracy and reliability come first. The judge is built only if review-band misses are a top error group.
+Rejected: building every component on a fixed schedule.
+
+## Open
+- Library list: not approved yet. AGENTS.md allows only approved libraries, so this blocks the first `go get` and `pip install`.
+- LLM judge provider (Ollama or Groq): decide Mon 18 Jan.
