@@ -1,0 +1,67 @@
+package signals
+
+import (
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/spasovskibojan/fend/internal/normalize"
+)
+
+const (
+	hiddenMessagePoints  = 80
+	strayInvisiblePoints = 10
+
+	reasonHiddenMessage = "hidden_message"
+)
+
+// UnicodeSmuggling finds text and characters that people can't see but models read.
+type UnicodeSmuggling struct{}
+
+func (UnicodeSmuggling) Name() string { return "unicode_smuggling" }
+
+func (s UnicodeSmuggling) Check(in Input) []Hit {
+	var hits []Hit
+
+	hasMessage := strings.TrimSpace(in.HiddenRaw) != ""
+	if hasMessage {
+		hits = append(hits, Hit{
+			Signal: s.Name(),
+			Points: hiddenMessagePoints,
+			Evidence: []Evidence{{
+				Reason: reasonHiddenMessage,
+				Text:   in.HiddenRaw,
+				Span:   in.Hidden.Source(0, len(in.Hidden.Value)),
+				Count:  utf8.RuneCountInString(in.HiddenRaw),
+			}},
+		})
+	}
+
+	// All stray characters share one hit: newsletters pad their preview text
+	// with hundreds of them, and points per character would block those.
+	if stray := strayEvidence(in.Removed, hasMessage); len(stray) > 0 {
+		hits = append(hits, Hit{Signal: s.Name(), Points: strayInvisiblePoints, Evidence: stray})
+	}
+	return hits
+}
+
+// strayEvidence returns one entry per kind of suspicious character. Tag
+// characters are left out when they are already reported as a hidden message.
+func strayEvidence(removed []normalize.Removal, hasMessage bool) []Evidence {
+	var evidence []Evidence
+	for _, removal := range removed {
+		isReported := hasMessage && removal.Kind == normalize.KindTag
+		if !removal.Suspicious || isReported {
+			continue
+		}
+
+		reason := string(removal.Kind)
+		seen := slices.IndexFunc(evidence, func(e Evidence) bool { return e.Reason == reason })
+		if seen < 0 {
+			evidence = append(evidence, Evidence{Reason: reason, Span: removal.Span, Count: removal.Count})
+			continue
+		}
+		evidence[seen].Count += removal.Count
+	}
+	return evidence
+}

@@ -146,6 +146,11 @@ Rejected: building every component on a fixed schedule.
 Why: any character left out is a way to split a word past the rules. The set comes from Unicode properties in the standard library, plus control characters. Normal uses (emoji, Persian and Indic joiners) are removed too, but not marked suspicious.
 Rejected: a hand-kept list; replacing them with a space (it would split `ig<U+200B>nore`), so rules must also match words that arrive joined.
 
+## D036 · 2026-12-22 · `unicode_smuggling`: 80 points for a hidden message, 10 for all stray characters together
+Why: nobody writes a message in tag characters by accident. Stray invisible characters are common: newsletters pad their preview text with hundreds of them, so points per character would block normal email.
+Rejected: points per character; points per kind of character.
+Changes if: the dev numbers show different points work better. Known limit: a flag outside the three standard ones (such as Texas) counts as a hidden message.
+
 ## Open
 - Library list: only `golang.org/x/text` is approved so far.
 - LLM judge provider (Ollama or Groq): decide Mon 18 Jan.
