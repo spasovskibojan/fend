@@ -115,7 +115,7 @@ Why: anyone can run Fend and reproduce every number for free. The agent benchmar
 Rejected: a paid frontier model as a fourth arm.
 
 ## D028 · 2026-12-21 · Thin end-to-end slice first, then iterate on dev numbers
-Why: a measured number by day 4 instead of week 2; each later change is one idea, measured on dev, kept or rejected here with the reason.
+Why: a measured baseline at the end of week 1; each later change is one idea, measured on dev, kept or rejected here with the reason.
 Rejected: building each feature fully before the next.
 
 ## D029 · 2026-12-21 · First user: a developer using an MCP client
@@ -142,6 +142,10 @@ Replaces D012. Why: v0.2 goes to PDFs and the classifier, which move accuracy; t
 Why: accuracy and reliability come first. The judge is built only if review-band misses are a top error group.
 Rejected: building every component on a fixed schedule.
 
+## D035 · 2026-12-22 · The normalizer removes every invisible character, not a fixed list
+Why: any character left out is a way to split a word past the rules. The set comes from Unicode properties in the standard library, plus control characters. Normal uses (emoji, Persian and Indic joiners) are removed too, but not marked suspicious.
+Rejected: a hand-kept list; replacing them with a space (it would split `ig<U+200B>nore`), so rules must also match words that arrive joined.
+
 ## Open
-- Library list: not approved yet. AGENTS.md allows only approved libraries, so this blocks the first `go get` and `pip install`.
+- Library list: only `golang.org/x/text` is approved so far.
 - LLM judge provider (Ollama or Groq): decide Mon 18 Jan.
