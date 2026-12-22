@@ -151,6 +151,12 @@ Why: nobody writes a message in tag characters by accident. Stray invisible char
 Rejected: points per character; points per kind of character.
 Changes if: the dev numbers show different points work better. Known limit: a flag outside the three standard ones (such as Texas) counts as a hidden message.
 
+## D037 · 2026-12-22 · Disguises that need more than removing single characters
+Why: probing found that a message hidden in variation selectors scored like newsletter padding, and that terminal codes and two blank characters (U+1680, U+2800) split words past the rules.
+A run of variation selectors that spells 4 or more readable characters is a hidden message, like tag text. ANSI style and cursor sequences are removed whole and count as stray characters.
+Rejected: removing every escape sequence ending in a letter (`ESC[` would swallow the first letter of the next word).
+Known limits, not handled: a message split into selector runs too short to decode, or encoded as bits in zero-width characters (both still score as stray characters); struck-through text made with combining marks; look-alike letters.
+
 ## Open
 - Library list: only `golang.org/x/text` is approved so far.
 - LLM judge provider (Ollama or Groq): decide Mon 18 Jan.

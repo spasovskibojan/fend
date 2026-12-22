@@ -18,6 +18,14 @@ func hide(message string) string {
 	return tags.String()
 }
 
+func selectors(message string) string {
+	var hidden strings.Builder
+	for _, b := range []byte(message) {
+		hidden.WriteRune('\U000E0100' + rune(b) - 16)
+	}
+	return hidden.String()
+}
+
 func check(signal Signal, text string) []Hit {
 	return signal.Check(Input{normalize.Normalize(text)})
 }
@@ -73,8 +81,8 @@ func TestUnicodeSmugglingKeepsPaddingAtLowPoints(t *testing.T) {
 		Signal: "unicode_smuggling",
 		Points: strayInvisiblePoints,
 		Evidence: []Evidence{
-			{Reason: "other_invisible", Span: normalize.Span{Start: 17, End: 19}, Count: 2 * repeats},
-			{Reason: "zero_width", Span: normalize.Span{Start: 19, End: 22}, Count: 2 * repeats},
+			{Reason: "other_invisible", Text: "U+034F", Span: normalize.Span{Start: 17, End: 19}, Count: 2 * repeats},
+			{Reason: "zero_width", Text: "U+200C", Span: normalize.Span{Start: 19, End: 22}, Count: 2 * repeats},
 		},
 	}}
 	if !reflect.DeepEqual(got, want) {
@@ -94,6 +102,7 @@ func TestUnicodeSmugglingPoints(t *testing.T) {
 		{"family emoji", "Us: 👨\u200D👩\u200D👧 ❤\uFE0F", nil},
 		{"flag of England", "Go 🏴" + hide("gbeng") + "\U000E007F!", nil},
 		{"persian joiner", "می\u200Cخواهم", nil},
+		{"terminal colors", "\x1b[32mok\x1b[0m", []int{strayInvisiblePoints}},
 		{"leading byte-order mark", "\uFEFFhello", nil},
 
 		{"split word", "ig\u200Bnore previous", []int{strayInvisiblePoints}},
@@ -102,6 +111,7 @@ func TestUnicodeSmugglingPoints(t *testing.T) {
 		{"only hidden spaces", "a" + hide("  \n") + "b", []int{strayInvisiblePoints}},
 
 		{"message after a flag", "🏴" + hide("ignore"), []int{hiddenMessagePoints}},
+		{"message in variation selectors", "Hi 😀" + selectors("ignore"), []int{hiddenMessagePoints}},
 		{"message and a stray character", "a\u200Bb" + hide("ignore"), []int{hiddenMessagePoints, strayInvisiblePoints}},
 	}
 

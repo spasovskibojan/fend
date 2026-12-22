@@ -15,6 +15,7 @@ const (
 	KindDirectionMark     Kind = "direction_mark"
 	KindVariationSelector Kind = "variation_selector"
 	KindControl           Kind = "control"
+	KindTerminalEscape    Kind = "terminal_escape"
 	KindOther             Kind = "other_invisible"
 )
 
@@ -89,6 +90,7 @@ type context struct {
 	position int
 	previous rune // directly before it, visible or not
 	base     rune // last visible character before it
+	letter   rune // the same, skipping combining marks that scripts share
 	next     rune
 }
 
@@ -102,7 +104,7 @@ func (c context) isOrdinary(r rune) bool {
 	case r == zeroWidthJoiner && isEmoji(c.base) && isEmoji(c.next):
 		return followsBase || c.previous == emojiStyle
 	case r == zeroWidthJoiner, r == zeroWidthNonJoiner:
-		return followsBase && usesJoiners(c.base)
+		return followsBase && usesJoiners(c.letter)
 	case unicode.Is(unicode.Variation_Selector, r):
 		return followsBase && takesVariation(c.base, r)
 	}

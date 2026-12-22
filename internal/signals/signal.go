@@ -25,7 +25,8 @@ type Hit struct {
 type Evidence struct {
 	// Reason is the rule or the kind of character that matched.
 	Reason string
-	// Text is scanned content, so it must never be written to a log.
+	// Text is the decoded message or the code point of the first character. It
+	// comes from scanned content, so it must never be written to a log.
 	Text string
 	// Span is the place in the original input, or the first of several places.
 	Span normalize.Span

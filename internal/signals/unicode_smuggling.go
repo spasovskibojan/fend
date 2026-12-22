@@ -1,6 +1,7 @@
 package signals
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -45,12 +46,12 @@ func (s UnicodeSmuggling) Check(in Input) []Hit {
 	return hits
 }
 
-// strayEvidence returns one entry per kind of suspicious character. Tag
-// characters are left out when they are already reported as a hidden message.
+// strayEvidence returns one entry per kind of suspicious character. Characters
+// that are already reported as a hidden message are left out.
 func strayEvidence(removed []normalize.Removal, hasMessage bool) []Evidence {
 	var evidence []Evidence
 	for _, removal := range removed {
-		isReported := hasMessage && removal.Kind == normalize.KindTag
+		isReported := hasMessage && removal.Decoded
 		if !removal.Suspicious || isReported {
 			continue
 		}
@@ -58,7 +59,12 @@ func strayEvidence(removed []normalize.Removal, hasMessage bool) []Evidence {
 		reason := string(removal.Kind)
 		seen := slices.IndexFunc(evidence, func(e Evidence) bool { return e.Reason == reason })
 		if seen < 0 {
-			evidence = append(evidence, Evidence{Reason: reason, Span: removal.Span, Count: removal.Count})
+			evidence = append(evidence, Evidence{
+				Reason: reason,
+				Text:   fmt.Sprintf("%U", removal.First),
+				Span:   removal.Span,
+				Count:  removal.Count,
+			})
 			continue
 		}
 		evidence[seen].Count += removal.Count
