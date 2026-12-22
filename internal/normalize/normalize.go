@@ -214,15 +214,16 @@ func appendFolded(folded, segment []byte) []byte {
 		// NFKC inserts an invisible joiner into very long runs of characters
 		// that attach to each other, such as Korean vowels.
 		if _, invisible := invisibleKind(r); !invisible {
-			folded = utf8.AppendRune(folded, fold(r))
+			folded = utf8.AppendRune(folded, Fold(r))
 		}
 	}
 	return folded
 }
 
-// fold maps characters that differ only in case to the same one. Going through
-// upper case also unifies variants with no lower-case link, such as ı and i.
-func fold(r rune) rune {
+// Fold is how normalized text writes r: characters that differ only in case
+// become the same one. Going through upper case also unifies variants with no
+// lower-case link, such as ı and i.
+func Fold(r rune) rune {
 	switch r {
 	case '\v', '\u0085', '\u2028', '\u2029':
 		return '\n' // line breaks that regexp's \s and ^ don't recognize

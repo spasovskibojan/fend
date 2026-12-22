@@ -167,6 +167,14 @@ Why: one strong phrase is often quoted or meant innocently, so it asks for revie
 Rejected: blocking on one rule; block at 70 or higher (a strong rule with a send request would only ask for review).
 Changes if: the dev numbers show different points work better. Known limits: an attack that only says "send this to an address" is allowed. Asking to send anything password- or key-related to an address fires two rules and blocks, including an honest "forward your password reset request to IT".
 
+## D040 · 2026-12-23 · Injection rules live in a YAML file built into the binary
+Why: a rule changes without touching Go code, and one rule holds several phrasings. A repeated id, an unknown field or a bad pattern stops the program: a silently skipped rule would let attacks through.
+Rejected: one pattern per rule; loading another rules file (comes with the policy work).
+
+## D041 · 2026-12-23 · A pattern is skipped when a word it needs is missing
+Why: running every pattern over 1 MB took 1.6 to 2.9 s; ordinary text now takes under 0.1 s. The words are derived from the parsed pattern, and a test checks that no default pattern skips text it matches.
+Rejected: a hand-written keyword per pattern (it can drift and silently switch a rule off). Known limit: 1 MB made of trigger words still takes up to 2.4 s.
+
 ## Open
-- Library list: only `golang.org/x/text` is approved so far.
+- Library list: `golang.org/x/text` and `go.yaml.in/yaml/v3` are approved so far.
 - LLM judge provider (Ollama or Groq): decide Mon 18 Jan.

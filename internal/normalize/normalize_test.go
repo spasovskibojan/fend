@@ -560,6 +560,6 @@ func normalizeWithoutMap(input string) string {
 		return r
 	}, visible)
 	composed := strings.Map(dropInvisible, norm.NFKC.String(visible))
-	recomposed := norm.NFKC.String(strings.Map(fold, composed))
-	return strings.Map(fold, strings.Map(dropInvisible, recomposed))
+	recomposed := norm.NFKC.String(strings.Map(Fold, composed))
+	return strings.Map(Fold, strings.Map(dropInvisible, recomposed))
 }
