@@ -1,6 +1,7 @@
 package normalize
 
 import (
+	"encoding/json"
 	"sort"
 	"strings"
 )
@@ -8,6 +9,11 @@ import (
 // Span is a half-open byte range [Start, End).
 type Span struct {
 	Start, End int
+}
+
+// MarshalJSON writes a span as [start, end].
+func (s Span) MarshalJSON() ([]byte, error) {
+	return json.Marshal([2]int{s.Start, s.End})
 }
 
 // Text is text derived from an input, with every position traceable to that input.

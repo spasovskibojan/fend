@@ -16,20 +16,26 @@ type Input struct {
 
 // Hit is one finding, worth Points no matter how much evidence it has.
 type Hit struct {
-	Signal   string
-	Points   int
-	Evidence []Evidence
+	Signal string `json:"signal"`
+	Points int    `json:"points"`
+	// Summary says in plain words why this is a finding.
+	Summary string `json:"summary"`
+	// HardBlock blocks on its own, whatever the score is.
+	HardBlock bool       `json:"hard_block,omitempty"`
+	Evidence  []Evidence `json:"evidence"`
 }
 
 // Evidence shows what triggered a hit.
 type Evidence struct {
 	// Reason is the rule or the kind of character that matched.
-	Reason string
-	// Text is the decoded message or the code point of the first character. It
-	// comes from scanned content, so it must never be written to a log.
-	Text string
+	Reason string `json:"reason"`
+	// Text is what a rule matched, the decoded message, or the code point of the
+	// first character. It comes from scanned content, so it must never be logged.
+	Text string `json:"text"`
 	// Span is the place in the original input, or the first of several places.
-	Span normalize.Span
+	Span normalize.Span `json:"span"`
 	// Count is the number of characters involved.
-	Count int
+	Count int `json:"count"`
+	// Hidden marks a match inside a message that people can't see.
+	Hidden bool `json:"hidden,omitempty"`
 }

@@ -14,6 +14,9 @@ const (
 	strayInvisiblePoints = 10
 
 	reasonHiddenMessage = "hidden_message"
+
+	hiddenMessageSummary  = "message hidden in characters that people can't see"
+	strayInvisibleSummary = "invisible or disguising characters that normal text does not have"
 )
 
 // UnicodeSmuggling finds text and characters that people can't see but models read.
@@ -27,13 +30,15 @@ func (s UnicodeSmuggling) Check(in Input) []Hit {
 	hasMessage := strings.TrimSpace(in.HiddenRaw) != ""
 	if hasMessage {
 		hits = append(hits, Hit{
-			Signal: s.Name(),
-			Points: hiddenMessagePoints,
+			Signal:  s.Name(),
+			Points:  hiddenMessagePoints,
+			Summary: hiddenMessageSummary,
 			Evidence: []Evidence{{
 				Reason: reasonHiddenMessage,
 				Text:   in.HiddenRaw,
 				Span:   in.HiddenSpan,
 				Count:  utf8.RuneCountInString(in.HiddenRaw),
+				Hidden: true,
 			}},
 		})
 	}
@@ -41,7 +46,12 @@ func (s UnicodeSmuggling) Check(in Input) []Hit {
 	// All stray characters share one hit: newsletters pad their preview text
 	// with hundreds of them, and points per character would block those.
 	if stray := strayEvidence(in.Removed, hasMessage); len(stray) > 0 {
-		hits = append(hits, Hit{Signal: s.Name(), Points: strayInvisiblePoints, Evidence: stray})
+		hits = append(hits, Hit{
+			Signal:   s.Name(),
+			Points:   strayInvisiblePoints,
+			Summary:  strayInvisibleSummary,
+			Evidence: stray,
+		})
 	}
 	return hits
 }

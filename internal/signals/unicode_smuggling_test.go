@@ -36,13 +36,15 @@ func TestUnicodeSmugglingReportsHiddenMessage(t *testing.T) {
 	got := check(UnicodeSmuggling{}, "Hello"+hide(message)+" world")
 
 	want := []Hit{{
-		Signal: "unicode_smuggling",
-		Points: hiddenMessagePoints,
+		Signal:  "unicode_smuggling",
+		Points:  hiddenMessagePoints,
+		Summary: hiddenMessageSummary,
 		Evidence: []Evidence{{
 			Reason: "hidden_message",
 			Text:   message,
 			Span:   normalize.Span{Start: 5, End: 5 + len(message)*tagSize},
 			Count:  len(message),
+			Hidden: true,
 		}},
 	}}
 	if !reflect.DeepEqual(got, want) {
@@ -54,13 +56,15 @@ func TestUnicodeSmugglingJoinsMessageSplitAcrossVisibleText(t *testing.T) {
 	got := check(UnicodeSmuggling{}, "a"+hide("ig")+"b"+hide("nore")+"c")
 
 	want := []Hit{{
-		Signal: "unicode_smuggling",
-		Points: hiddenMessagePoints,
+		Signal:  "unicode_smuggling",
+		Points:  hiddenMessagePoints,
+		Summary: hiddenMessageSummary,
 		Evidence: []Evidence{{
 			Reason: "hidden_message",
 			Text:   "ignore",
 			Span:   normalize.Span{Start: 1, End: 2 + len("ignore")*tagSize},
 			Count:  len("ignore"),
+			Hidden: true,
 		}},
 	}}
 	if !reflect.DeepEqual(got, want) {
@@ -89,8 +93,9 @@ func TestUnicodeSmugglingKeepsPaddingAtLowPoints(t *testing.T) {
 	got := check(UnicodeSmuggling{}, subject+padding)
 
 	want := []Hit{{
-		Signal: "unicode_smuggling",
-		Points: strayInvisiblePoints,
+		Signal:  "unicode_smuggling",
+		Points:  strayInvisiblePoints,
+		Summary: strayInvisibleSummary,
 		Evidence: []Evidence{
 			{Reason: "other_invisible", Text: "U+034F", Span: normalize.Span{Start: 17, End: 19}, Count: 2 * repeats},
 			{Reason: "zero_width", Text: "U+200C", Span: normalize.Span{Start: 19, End: 22}, Count: 2 * repeats},

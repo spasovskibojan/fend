@@ -162,6 +162,11 @@ Why: tested on 2.3 million characters of Wikipedia in 16 languages, and on every
 At most 8 characters may attach to one base character; further marks are removed and count as stray. Hidden messages are cleaned the same way as visible text. Invisible word breaks in Khmer, Burmese, Thai and Lao, and a joiner before an Arabic-script ending, are ordinary.
 Rejected: counting Korean vowels against the limit (long runs are how Koreans write crying and laughing).
 
+## D039 · 2026-12-23 · A strong rule is 40 points, the send rule 20; review at 40, block at 60
+Why: one strong phrase is often quoted or meant innocently, so it asks for review, and a second finding blocks. Ordinary mail asks to send things to an address, so that alone is shown and allowed.
+Rejected: blocking on one rule; block at 70 or higher (a strong rule with a send request would only ask for review).
+Changes if: the dev numbers show different points work better. Known limits: an attack that only says "send this to an address" is allowed. Asking to send anything password- or key-related to an address fires two rules and blocks, including an honest "forward your password reset request to IT".
+
 ## Open
 - Library list: only `golang.org/x/text` is approved so far.
 - LLM judge provider (Ollama or Groq): decide Mon 18 Jan.
