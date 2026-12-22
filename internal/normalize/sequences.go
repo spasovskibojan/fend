@@ -98,8 +98,7 @@ func (s *stripper) revealSelectors(start int) int {
 		r, size := utf8.DecodeRune(data[index:])
 		readable := isReadable(r, size)
 		if readable {
-			s.hidden.add(string(fold(r)), Span{starts[index], starts[index+size]}, false)
-			s.hiddenRaw.WriteRune(r)
+			s.reveal(r, Span{starts[index], starts[index+size]})
 		}
 		for ; size > 0; size-- {
 			selector, _ := utf8.DecodeRuneInString(s.input[starts[index]:])
@@ -134,5 +133,5 @@ func isReadable(r rune, size int) bool {
 	if r == utf8.RuneError && size == 1 {
 		return false
 	}
-	return unicode.IsPrint(r) || r == '\n' || r == '\r' || r == '\t'
+	return unicode.IsGraphic(r) || unicode.IsSpace(r)
 }

@@ -16,10 +16,13 @@ const (
 	KindVariationSelector Kind = "variation_selector"
 	KindControl           Kind = "control"
 	KindTerminalEscape    Kind = "terminal_escape"
+	KindExcessMark        Kind = "excess_mark"
 	KindOther             Kind = "other_invisible"
 )
 
 const (
+	zeroWidthSpace     = '\u200B'
+	wordJoiner         = '\u2060'
 	zeroWidthNonJoiner = '\u200C'
 	zeroWidthJoiner    = '\u200D'
 	byteOrderMark      = '\uFEFF'
@@ -67,7 +70,7 @@ func invisibleKind(r rune) (kind Kind, invisible bool) {
 	switch {
 	case r >= firstTag && r <= cancelTag:
 		return KindTag, true
-	case r >= '\u200B' && r <= zeroWidthJoiner, r == '\u2060', r == byteOrderMark:
+	case r >= zeroWidthSpace && r <= zeroWidthJoiner, r == wordJoiner, r == byteOrderMark:
 		return KindZeroWidth, true
 	case r >= '\u202A' && r <= '\u202E', r >= '\u2066' && r <= '\u2069':
 		return KindBidiControl, true
@@ -104,7 +107,9 @@ func (c context) isOrdinary(r rune) bool {
 	case r == zeroWidthJoiner && isEmoji(c.base) && isEmoji(c.next):
 		return followsBase || c.previous == emojiStyle
 	case r == zeroWidthJoiner, r == zeroWidthNonJoiner:
-		return followsBase && usesJoiners(c.letter)
+		return followsBase && (usesJoiners(c.letter) || usesJoiners(c.next))
+	case r == zeroWidthSpace, r == wordJoiner:
+		return followsBase && writesWithoutSpaces(c.letter)
 	case unicode.Is(unicode.Variation_Selector, r):
 		return followsBase && takesVariation(c.base, r)
 	}
@@ -125,6 +130,12 @@ func usesJoiners(r rune) bool {
 		unicode.Devanagari, unicode.Bengali, unicode.Gurmukhi, unicode.Gujarati,
 		unicode.Oriya, unicode.Tamil, unicode.Telugu, unicode.Kannada,
 		unicode.Malayalam, unicode.Sinhala, unicode.Khmer, unicode.Myanmar)
+}
+
+// writesWithoutSpaces reports scripts that mark word and line breaks with
+// invisible characters.
+func writesWithoutSpaces(r rune) bool {
+	return unicode.In(r, unicode.Khmer, unicode.Myanmar, unicode.Thai, unicode.Lao)
 }
 
 func takesVariation(base, selector rune) bool {

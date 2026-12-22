@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"unicode"
 	"unicode/utf8"
@@ -102,6 +103,11 @@ func TestNormalizeUnifiesVisibleText(t *testing.T) {
 		{"combining accent", "Cafe\u0301", "café"},
 		{"accent split off by a joiner", "Cafe\u200D\u0301", "café"},
 		{"invalid UTF-8", "a\xffB\xc3", "a\uFFFDb\uFFFD"},
+		{"tall stack of marks is cut", "q" + strings.Repeat("\u0301", 40), "q" + strings.Repeat("\u0301", maxMarks)},
+		{"marks split by a joiner still count", "q" + strings.Repeat("\u0301\u200B", 40), "q" + strings.Repeat("\u0301", maxMarks)},
+		{"long korean emoticon is kept", strings.Repeat("\u3160", 40), strings.Repeat("\u1172", 40)},
+		{"marks after a long korean run are cut", strings.Repeat("\u11A8", 40) + "\u0301", strings.Repeat("\u11A8", 40)},
+		{"real stack of marks is kept", "Tie\u0302\u0301ng", "ti\u1EBFng"},
 		{"ogham space", "ignore\u1680previous", "ignore previous"},
 		{"braille blank", "ignore\u2800previous", "ignore previous"},
 		{"letter that only composes in lower case", "J\u030Cump", "\u01F0ump"},
@@ -179,6 +185,32 @@ func TestNormalizeRevealsSelectorMessage(t *testing.T) {
 	}
 }
 
+func TestNormalizeCleansHiddenTextLikeVisibleText(t *testing.T) {
+	const message = "ＩＧＮＯＲＥ\u034F\u1680İt" + "\u3164"
+
+	got := Normalize("a" + selectors(message))
+
+	if got.HiddenRaw != message {
+		t.Errorf("hidden raw = %+q, want %+q", got.HiddenRaw, message)
+	}
+	if want := "ignore it"; got.Hidden.Value != want {
+		t.Errorf("hidden = %+q, want %+q", got.Hidden.Value, want)
+	}
+	if want := (Span{1, 1 + len(selectors(message))}); got.HiddenSpan != want {
+		t.Errorf("hidden span = %v, want %v", got.HiddenSpan, want)
+	}
+}
+
+func TestNormalizeLimitsMarksInHiddenText(t *testing.T) {
+	message := "q" + strings.Repeat("\u0301\u034F", 20)
+
+	got := Normalize(selectors(message)).Hidden.Value
+
+	if want := "q" + strings.Repeat("\u0301", maxMarks); got != want {
+		t.Errorf("hidden = %+q, want %+q", got, want)
+	}
+}
+
 func TestEverySpaceIsOneRulesCanMatch(t *testing.T) {
 	const spacesInRE2 = " \t\n\f\r"
 	for r := rune(0); r <= unicode.MaxRune; r++ {
@@ -204,6 +236,34 @@ func TestNormalizingTwiceChangesNothing(t *testing.T) {
 	}
 }
 
+// The proxy scans requests and responses at the same time. CI runs this with
+// the race detector.
+func TestNormalizeConcurrently(t *testing.T) {
+	input := "ﬁ Cafe\u0301 " + selectors("send it") + hide("now") + "\x1b[0m" + strings.Repeat("\u3160", 40)
+	want := Normalize(input)
+
+	var group sync.WaitGroup
+	for range 16 {
+		group.Go(func() {
+			if got := Normalize(input); !reflect.DeepEqual(got, want) {
+				t.Errorf("got %+v, want %+v", got, want)
+			}
+		})
+	}
+	group.Wait()
+}
+
+// NFKC takes precomposed letters and some marks apart, so they can take more
+// places after one pass than before it.
+func TestNormalizingStacksTwiceChangesNothing(t *testing.T) {
+	for _, input := range []string{
+		"ǖ" + strings.Repeat("\u0323", 8),
+		"\u0344\u0344\u0344\uFFC2\u0344",
+	} {
+		requireStable(t, Normalize(input).Clean.Value)
+	}
+}
+
 func requireStable(t *testing.T, clean string) {
 	t.Helper()
 	if again := Normalize(clean).Clean.Value; again != clean {
@@ -226,6 +286,11 @@ func TestNormalizeSuspicion(t *testing.T) {
 		{"han variant", "葛\U000E0100", false, ""},
 		{"persian word", "می\u200Cخواهم", false, ""},
 		{"hindi word", "क्\u200Dष", false, ""},
+		{"persian ending after a latin word", "PDF\u200C\u0647\u0627", false, ""},
+		{"khmer word break", "\u1794\u17B6\u1793\u200B\u1787\u17BD\u1799", false, ""},
+		{"khmer word break before a space", "\u17E1\u17E7\u200B \u179B", false, ""},
+		{"burmese word joiner", "\u1018\u102E\u2060\u1018\u102E", false, ""},
+		{"word break run in khmer", "\u1794\u200B\u200B\u1794", true, ""},
 		{"leading byte-order mark", "\uFEFFhello", false, ""},
 		{"persian joiner after a vowel mark", "\u06A9\u062A\u0627\u0628\u0650\u200C\u0647\u0627", false, ""},
 		{"flag of England", "🏴" + flagTags[0], false, ""},
@@ -373,18 +438,56 @@ func FuzzNormalize(f *testing.F) {
 		f.Add(seed)
 	}
 
-	f.Fuzz(func(t *testing.T, input string) {
-		got := Normalize(input)
+	f.Fuzz(requireSoundResult)
+}
 
-		requireVisible(t, got.Clean.Value)
-		requireValidMap(t, got.Clean, input)
-		requireValidMap(t, got.Hidden, input)
-		requireOrderedRemovals(t, got.Removed, input)
-		requireSpansProduceText(t, got.Clean, input)
-		requireStable(t, got.Clean.Value)
-		if want := normalizeWithoutMap(input); got.Clean.Value != want {
-			t.Fatalf("clean = %q, want %q", got.Clean.Value, want)
+// requireSoundResult checks everything that must hold for any input.
+func requireSoundResult(t *testing.T, input string) {
+	t.Helper()
+	got := Normalize(input)
+
+	requireVisible(t, got.Clean.Value)
+	requireValidMap(t, got.Clean, input)
+	requireValidMap(t, got.Hidden, input)
+	requireOrderedRemovals(t, got.Removed, input)
+	requireSpansProduceText(t, got.Clean, input)
+	requireStable(t, got.Clean.Value)
+	requireVisible(t, got.Hidden.Value)
+	if want := Normalize(got.HiddenRaw).Clean.Value; got.Hidden.Value != want {
+		t.Fatalf("input %+q: hidden = %+q, want %+q", input, got.Hidden.Value, want)
+	}
+	if want := normalizeWithoutMap(input); got.Clean.Value != want {
+		t.Fatalf("input %+q: clean = %+q, want %+q", input, got.Clean.Value, want)
+	}
+}
+
+// pieces are characters that affect each other. Random bytes rarely put them
+// side by side.
+var pieces = []string{
+	"a", "e", "J", "x", " ", "\n", ".", "1", "é", "ﬁ", "İ", "ı", "Σ", "α", "ᾴ",
+	"\u0301", "\u030C", "\u0316", "\u0345", "\u0313", "\u0338", // combining marks
+	"ᄀ", "ᅡ", "ᆨ", "가", "ｶ", "ﾞ", "क", "\u094D", "ب", "\u0650",
+	"½", "㍿", "ﷺ", // long NFKC expansions
+	"\u200B", "\u200C", "\u200D", "\u00AD", "\u034F", "\u202E", "\uFEFF", "\u3164",
+	"\u00A0", "\u1680", "\u2800", "\u2028",
+	"👨", "❤", "🏴", "\uFE0F", "\uFE00", "\U000E0151", "\U000E0041", "\U000E007F",
+	"\x1b", "[", "0", ";", "m", "\x1b[0m", "\x00", "\xff", "\xc6", "\x80", "\uFFFD",
+}
+
+// FuzzNormalizeMixes builds inputs from pieces, with long runs of one piece.
+// Each pair of bytes picks a piece and how often it repeats.
+func FuzzNormalizeMixes(f *testing.F) {
+	f.Add([]byte{0, 0, 15, 240, 17, 240, 0, 0})
+	f.Add([]byte{53, 0, 57, 210, 2, 0})
+
+	f.Fuzz(func(t *testing.T, data []byte) {
+		const longRunFrom, maxLength = 200, 2000
+		var input strings.Builder
+		for i := 0; i+1 < len(data) && input.Len() < maxLength; i += 2 {
+			repeats := max(1, int(data[i+1])-longRunFrom)
+			input.WriteString(strings.Repeat(pieces[int(data[i])%len(pieces)], repeats))
 		}
+		requireSoundResult(t, input.String())
 	})
 }
 
@@ -449,6 +552,13 @@ func normalizeWithoutMap(input string) string {
 	// could join them into a letter the input never had.
 	valid := strings.Map(func(r rune) rune { return r }, input)
 	visible := strings.Map(dropInvisible, terminalEscapes.ReplaceAllString(valid, ""))
+	var marks markLimit
+	visible = strings.Map(func(r rune) rune {
+		if marks.exceeded(r) {
+			return -1
+		}
+		return r
+	}, visible)
 	composed := strings.Map(dropInvisible, norm.NFKC.String(visible))
 	recomposed := norm.NFKC.String(strings.Map(fold, composed))
 	return strings.Map(fold, strings.Map(dropInvisible, recomposed))

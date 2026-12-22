@@ -14,15 +14,18 @@ import (
 type Result struct {
 	// Clean is the visible text: NFKC form, case-folded, no invisible characters.
 	Clean Text
-	// Hidden is the case-folded message decoded from tag characters or variation
-	// selectors, for matching.
+	// Hidden is the message decoded from tag characters or variation selectors,
+	// cleaned the same way as the visible text, for matching.
 	Hidden Text
 	// HiddenRaw is the same message exactly as it was written, for evidence.
 	HiddenRaw string
-	Removed   []Removal
+	// HiddenSpan runs from the first to the last character of that message.
+	HiddenSpan Span
+	Removed    []Removal
 }
 
-// Removal is a stretch of neighbouring invisible characters of one kind.
+// Removal is a stretch of neighbouring characters of one kind that were left
+// out of the text.
 type Removal struct {
 	Kind  Kind
 	Span  Span
@@ -42,19 +45,23 @@ func Normalize(input string) Result {
 	s.run()
 
 	return Result{
-		Clean:     composeAndFold(s.visible.text()),
-		Hidden:    s.hidden.text(),
-		HiddenRaw: s.hiddenRaw.String(),
-		Removed:   s.removed,
+		Clean:      composeAndFold(s.visible.text()),
+		Hidden:     composeAndFold(s.hidden.text()),
+		HiddenRaw:  s.hiddenRaw.String(),
+		HiddenSpan: s.hiddenSpan,
+		Removed:    s.removed,
 	}
 }
 
 type stripper struct {
-	input     string
-	visible   textBuilder
-	hidden    textBuilder
-	hiddenRaw strings.Builder
-	removed   []Removal
+	input      string
+	visible    textBuilder
+	hidden     textBuilder
+	hiddenRaw  strings.Builder
+	hiddenSpan Span
+	removed    []Removal
+
+	marks, hiddenMarks markLimit
 
 	previous rune // the character before the current one, visible or not
 	base     rune // the last visible character
@@ -78,6 +85,11 @@ func (s *stripper) step(position int) int {
 	span := Span{position, position + size}
 	if kind, invisible := invisibleKind(r); invisible {
 		s.removeInvisible(kind, r, span)
+		return size
+	}
+	if s.marks.exceeded(r) {
+		s.remove(Removal{Kind: KindExcessMark, Span: span, Count: 1, First: r, Suspicious: true})
+		s.previous = r
 		return size
 	}
 
@@ -132,10 +144,24 @@ func (s *stripper) remove(removal Removal) {
 func (s *stripper) revealTag(tag rune, span Span) bool {
 	decoded, isText := decodeTag(tag)
 	if isText {
-		s.hidden.add(string(fold(decoded)), span, false)
-		s.hiddenRaw.WriteRune(decoded)
+		s.reveal(decoded, span)
 	}
 	return isText
+}
+
+// reveal adds a decoded character to the hidden message. The matching copy gets
+// the same treatment as visible text.
+func (s *stripper) reveal(r rune, span Span) {
+	if s.hiddenRaw.Len() == 0 {
+		s.hiddenSpan.Start = span.Start
+	}
+	s.hiddenSpan.End = span.End
+	s.hiddenRaw.WriteRune(r)
+
+	if _, invisible := invisibleKind(r); invisible || s.hiddenMarks.exceeded(r) {
+		return
+	}
+	s.hidden.add(string(r), span, false)
 }
 
 func (s *stripper) removeFlagTags(position int) int {
@@ -185,7 +211,8 @@ func composeAndFold(visible Text) Text {
 
 func appendFolded(folded, segment []byte) []byte {
 	for _, r := range string(segment) {
-		// NFKC inserts invisible joiners into very long runs of accents.
+		// NFKC inserts an invisible joiner into very long runs of characters
+		// that attach to each other, such as Korean vowels.
 		if _, invisible := invisibleKind(r); !invisible {
 			folded = utf8.AppendRune(folded, fold(r))
 		}

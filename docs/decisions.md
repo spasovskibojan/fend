@@ -157,6 +157,11 @@ A run of variation selectors that spells 4 or more readable characters is a hidd
 Rejected: removing every escape sequence ending in a letter (`ESC[` would swallow the first letter of the next word).
 Known limits, not handled: a message split into selector runs too short to decode, or encoded as bits in zero-width characters (both still score as stray characters); struck-through text made with combining marks; look-alike letters.
 
+## D038 · 2026-12-22 · What real text and stacked marks changed
+Why: tested on 2.3 million characters of Wikipedia in 16 languages, and on every letter that NFKC takes apart with stacked marks.
+At most 8 characters may attach to one base character; further marks are removed and count as stray. Hidden messages are cleaned the same way as visible text. Invisible word breaks in Khmer, Burmese, Thai and Lao, and a joiner before an Arabic-script ending, are ordinary.
+Rejected: counting Korean vowels against the limit (long runs are how Koreans write crying and laughing).
+
 ## Open
 - Library list: only `golang.org/x/text` is approved so far.
 - LLM judge provider (Ollama or Groq): decide Mon 18 Jan.

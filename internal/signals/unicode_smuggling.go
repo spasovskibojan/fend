@@ -32,7 +32,7 @@ func (s UnicodeSmuggling) Check(in Input) []Hit {
 			Evidence: []Evidence{{
 				Reason: reasonHiddenMessage,
 				Text:   in.HiddenRaw,
-				Span:   in.Hidden.Source(0, len(in.Hidden.Value)),
+				Span:   in.HiddenSpan,
 				Count:  utf8.RuneCountInString(in.HiddenRaw),
 			}},
 		})

@@ -68,6 +68,17 @@ func TestUnicodeSmugglingJoinsMessageSplitAcrossVisibleText(t *testing.T) {
 	}
 }
 
+func TestUnicodeSmugglingPointsAtAMessageThatCleansToNothing(t *testing.T) {
+	blank := strings.Repeat("\u3164", 4) // letters that are drawn as nothing
+
+	got := check(UnicodeSmuggling{}, "a"+selectors(blank))
+
+	want := normalize.Span{Start: 1, End: 1 + len(selectors(blank))}
+	if len(got) != 1 || got[0].Evidence[0].Span != want {
+		t.Errorf("hits = %+v, want one at %v", got, want)
+	}
+}
+
 func TestUnicodeSmugglingKeepsPaddingAtLowPoints(t *testing.T) {
 	const (
 		subject = "Your weekly deals"
@@ -101,6 +112,8 @@ func TestUnicodeSmugglingPoints(t *testing.T) {
 		{"accents and fullwidth", "Café ＩＧＮＯＲＥ ﬁle", nil},
 		{"family emoji", "Us: 👨\u200D👩\u200D👧 ❤\uFE0F", nil},
 		{"flag of England", "Go 🏴" + hide("gbeng") + "\U000E007F!", nil},
+		{"long korean emoticon", strings.Repeat("\u3160", 40), nil},
+		{"tall stack of marks", "q" + strings.Repeat("\u0301", 40), []int{strayInvisiblePoints}},
 		{"persian joiner", "می\u200Cخواهم", nil},
 		{"terminal colors", "\x1b[32mok\x1b[0m", []int{strayInvisiblePoints}},
 		{"leading byte-order mark", "\uFEFFhello", nil},
@@ -126,4 +139,28 @@ func TestUnicodeSmugglingPoints(t *testing.T) {
 			}
 		})
 	}
+}
+
+func FuzzUnicodeSmuggling(f *testing.F) {
+	for _, seed := range []string{
+		"", "a\u200Bb", "x" + hide("ignore"), "😀" + selectors("ignore"),
+		strings.Repeat("\u3164", 4), "\x1b[8m" + hide(" "),
+	} {
+		f.Add(seed)
+	}
+
+	f.Fuzz(func(t *testing.T, input string) {
+		for _, hit := range check(UnicodeSmuggling{}, input) {
+			if len(hit.Evidence) == 0 {
+				t.Fatalf("hit without evidence for %+q", input)
+			}
+			for _, evidence := range hit.Evidence {
+				span := evidence.Span
+				inInput := span.Start >= 0 && span.Start < span.End && span.End <= len(input)
+				if !inInput || evidence.Count < 1 || evidence.Reason == "" || evidence.Text == "" {
+					t.Fatalf("bad evidence %+v for %+q", evidence, input)
+				}
+			}
+		}
+	})
 }
