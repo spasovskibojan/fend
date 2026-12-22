@@ -175,6 +175,14 @@ Rejected: one pattern per rule; loading another rules file (comes with the polic
 Why: running every pattern over 1 MB took 1.6 to 2.9 s; ordinary text now takes under 0.1 s. The words are derived from the parsed pattern, and a test checks that no default pattern skips text it matches.
 Rejected: a hand-written keyword per pattern (it can drift and silently switch a rule off). Known limit: 1 MB made of trigger words still takes up to 2.4 s.
 
+## D042 · 2026-12-23 · The scan ID hashes the input as received and the policy file
+Why: hidden characters disappear from the normalized text, so two very different inputs would share an ID.
+Rejected: hashing the normalized text. This says which content the D011 hash covers.
+
+## D043 · 2026-12-23 · Exit 0 means "scanned and allowed"; the CLI refuses what it can't read for certain
+Why: each of these answered "allow" to an attack: a second `--text` replacing the first, `-h` after the text, a UTF-16 or Windows-1251 file, a JSON line with a second "Text" key. So `--text` is given once, `-h` only alone, files must be UTF-8 without null bytes, JSONL is read with `encoding/json/v2` (repeated keys and broken UTF-8 are errors, "text" is matched exactly), and input with no records is an error.
+Rejected: converting UTF-16 (reported byte positions would not point into the file).
+
 ## Open
 - Library list: `golang.org/x/text` and `go.yaml.in/yaml/v3` are approved so far.
 - LLM judge provider (Ollama or Groq): decide Mon 18 Jan.

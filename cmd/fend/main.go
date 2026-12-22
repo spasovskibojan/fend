@@ -10,33 +10,62 @@ import (
 // version is replaced at build time with -ldflags "-X main.version=v0.1.0".
 var version = "dev"
 
+// Exit codes. Anything but exitOK must be treated as "do not trust the input".
 const (
-	exitOK    = 0
-	exitUsage = 2
+	exitOK      = 0 // allowed, or the command did what was asked
+	exitFlagged = 1 // review or block
+	exitUsage   = 2 // wrong usage, or the input was not scanned
 )
 
 const usage = `Usage: fend <command>
 
 Commands:
-  version   Print the Fend version
+  scan        Check text for prompt injection
+  normalize   Show text the way the rules see it
+  version     Print the Fend version
+
+fend scan      [--json] (--text "..." | file | -)
+fend scan      --jsonl (file | -)
+fend normalize (--text "..." | file | -)
+fend normalize --jsonl (file | -)
+
+"-" reads standard input. --jsonl reads one {"id": ..., "text": ...} per line
+and writes one result per line.
+
+Exit codes: 0 allow, 1 review or block, 2 usage or error.
 `
 
-func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+// streams are where a command reads its input and writes its results.
+type streams struct {
+	in  io.Reader
+	out io.Writer
+	err io.Writer
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
+func main() {
+	os.Exit(run(os.Args[1:], streams{in: os.Stdin, out: os.Stdout, err: os.Stderr}))
+}
+
+func run(args []string, std streams) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, usage)
+		fmt.Fprint(std.err, usage)
 		return exitUsage
 	}
 
-	switch args[0] {
+	command, rest := args[0], args[1:]
+	switch command {
+	case "scan":
+		return runScan(rest, std)
+	case "normalize":
+		return runNormalize(rest, std)
 	case "version":
-		fmt.Fprintf(stdout, "fend %s\n", version)
+		fmt.Fprintf(std.out, "fend %s\n", version)
+		return exitOK
+	case "help", "-h", "--help":
+		fmt.Fprint(std.out, usage)
 		return exitOK
 	default:
-		fmt.Fprintf(stderr, "fend: unknown command %q\n\n%s", args[0], usage)
+		fmt.Fprintf(std.err, "fend: unknown command %q\n\n%s", command, usage)
 		return exitUsage
 	}
 }
