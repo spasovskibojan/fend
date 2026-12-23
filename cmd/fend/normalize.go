@@ -10,7 +10,7 @@ import (
 // normalized is one text as the rules see it.
 type normalized struct {
 	ID     json.RawMessage `json:"id,omitempty"`
-	Text   string          `json:"text"`
+	Text   *string         `json:"text,omitempty"`
 	Hidden string          `json:"hidden,omitempty"`
 	Error  string          `json:"error,omitempty"`
 }
@@ -65,5 +65,5 @@ func normalizeText(id json.RawMessage, text string) (normalized, error) {
 		return normalized{}, scan.ErrTooLarge
 	}
 	result := normalize.Normalize(text)
-	return normalized{ID: id, Text: result.Clean.Value, Hidden: result.Hidden.Value}, nil
+	return normalized{ID: id, Text: &result.Clean.Value, Hidden: result.Hidden.Value}, nil
 }

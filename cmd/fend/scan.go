@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"strings"
 
 	"github.com/spasovskibojan/fend/internal/policy"
 	"github.com/spasovskibojan/fend/internal/scan"
@@ -105,10 +106,13 @@ func exitFor(verdict score.Verdict) int {
 
 // inputText is the text given with --text, in a file, or on standard input.
 func inputText(opts options, std streams) (string, error) {
-	if opts.hasText {
-		return opts.text, nil
+	if !opts.hasText {
+		return readDocument(opts.path, std.in)
 	}
-	return readDocument(opts.path, std.in)
+	if strings.TrimSpace(opts.text) == "" {
+		return "", errEmpty
+	}
+	return opts.text, nil
 }
 
 func usageError(std streams, err error) int {
@@ -129,6 +133,6 @@ func fail(std streams, err error) int {
 // printError escapes the message: it can repeat a file name or bytes of the
 // input, and those must not act on the terminal.
 func printError(std streams, err error) {
-	message := escapeUnprintable([]byte(err.Error()))
+	message := escapeUnless(isPrintable, []byte(err.Error()))
 	fmt.Fprintf(std.err, "fend: %s\n", message)
 }

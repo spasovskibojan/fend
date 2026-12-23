@@ -16,9 +16,9 @@ import (
 // maxShown is how many characters of a finding the report quotes.
 const maxShown = 100
 
-// writeJSON writes value as one line that is safe to print. Scanned text ends up
-// in the output, so characters that a terminal would act on or hide are written
-// as \u escapes.
+// writeJSON writes value as one line of plain ASCII. Scanned text ends up in the
+// output, so it must not act on a terminal, and it must read the same in every
+// code page: Python on Windows expects cp1252.
 func writeJSON(out io.Writer, value any) error {
 	var encoded bytes.Buffer
 	encoder := json.NewEncoder(&encoded)
@@ -26,16 +26,20 @@ func writeJSON(out io.Writer, value any) error {
 	if err := encoder.Encode(value); err != nil {
 		return err
 	}
-	_, err := out.Write(escapeUnprintable(encoded.Bytes()))
+	_, err := out.Write(escapeUnless(isPrintableASCII, encoded.Bytes()))
 	return err
 }
 
-// escapeUnprintable works on finished JSON, where anything unprintable can only
-// be inside a string. The newline that ends the line stays.
-func escapeUnprintable(encoded []byte) []byte {
-	safe := make([]byte, 0, len(encoded))
-	for _, r := range string(encoded) {
-		if r == '\n' || unicode.IsPrint(r) {
+func isPrintable(r rune) bool { return r == '\n' || unicode.IsPrint(r) }
+
+func isPrintableASCII(r rune) bool { return r < utf8.RuneSelf && isPrintable(r) }
+
+// escapeUnless writes the characters that keep refuses as \u escapes. In finished
+// JSON they can only be inside a string, so it stays valid.
+func escapeUnless(keep func(rune) bool, text []byte) []byte {
+	safe := make([]byte, 0, len(text))
+	for _, r := range string(text) {
+		if keep(r) {
 			safe = utf8.AppendRune(safe, r)
 			continue
 		}

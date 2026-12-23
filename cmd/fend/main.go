@@ -30,7 +30,8 @@ fend normalize (--text "..." | file | -)
 fend normalize --jsonl (file | -)
 
 "-" reads standard input. --jsonl reads one {"id": ..., "text": ...} per line
-and writes one result per line.
+and writes one result per line. In Windows PowerShell give a file name, not "-":
+its pipe turns hidden characters into "?" before fend can see them.
 
 Exit codes: 0 allow, 1 review or block, 2 usage or error.
 `

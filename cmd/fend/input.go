@@ -20,6 +20,8 @@ const maxLineBytes = 8 * scan.MaxInputBytes
 
 var utf8BOM = []byte("\uFEFF")
 
+var errEmpty = errors.New("the input is empty: nothing was scanned")
+
 // open returns the named file, or standard input for "-".
 func open(path string, stdin io.Reader) (io.ReadCloser, error) {
 	if path == "-" {
@@ -53,9 +55,12 @@ func readDocument(path string, stdin io.Reader) (string, error) {
 // checkText refuses a file that fend would misread. Compressed or differently
 // encoded files show no words in their bytes and would be reported as clean.
 func checkText(data []byte) error {
+	content := bytes.TrimSpace(bytes.TrimPrefix(data, utf8BOM))
 	switch {
+	case len(content) == 0:
+		return errEmpty
 	// A PDF can be plain ASCII, and its text is still not readable as it is.
-	case bytes.HasPrefix(data, []byte("%PDF-")):
+	case bytes.HasPrefix(content, []byte("%PDF-")):
 		return errors.New("this looks like a PDF: fend scans plain text only")
 	case bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data):
 		return errors.New("this is not UTF-8 text, so it was not scanned " +
