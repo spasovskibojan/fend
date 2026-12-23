@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 
@@ -14,8 +16,17 @@ import (
 	"github.com/spasovskibojan/fend/internal/signals"
 )
 
-// matchFlags make patterns ignore case and let ^ and $ mean a line's ends.
-const matchFlags = "(?im)"
+const (
+	// matchFlags make patterns ignore case and let ^ and $ mean a line's ends.
+	matchFlags = "(?im)"
+	// gap replaces every space in a pattern, see policies/default.yaml.
+	gap = `[^\pL\pN]*`
+)
+
+var (
+	escaped      = regexp.MustCompile(`\\.`)
+	spaceInClass = regexp.MustCompile(`\[[^\]]* `)
+)
 
 // Policy is a checked, ready-to-use rules file.
 type Policy struct {
@@ -112,7 +123,11 @@ func (r rule) compile() (signals.Rule, error) {
 
 	compiled := signals.Rule{ID: r.ID, Description: r.Description, Points: r.Points}
 	for _, pattern := range r.Patterns {
-		checked, err := signals.CompilePattern(matchFlags + pattern)
+		// The gap would change what the class means without breaking it.
+		if spaceInClass.MatchString(escaped.ReplaceAllString(pattern, "")) {
+			return signals.Rule{}, fmt.Errorf(`space inside [...] in %q: use \s`, pattern)
+		}
+		checked, err := signals.CompilePattern(matchFlags + strings.ReplaceAll(pattern, " ", gap))
 		if err != nil {
 			return signals.Rule{}, err
 		}

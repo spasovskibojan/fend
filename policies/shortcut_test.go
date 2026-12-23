@@ -20,7 +20,7 @@ func TestDefaultPatternsNeverSkipAMatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const samples, enough = 3000, 1000
+	const samples, enough = 10000, 1000
 	random := rand.New(rand.NewPCG(1, 2))
 
 	for _, rule := range loaded.Rules {

@@ -4,69 +4,78 @@
 # invisible characters, NFKC form, one kind of space. Matching ignores case and
 # ^ means the start of a line.
 #
-# Write \s* between words, not \s+, and don't rely on \b: removing an invisible
-# character can glue a word to its neighbour.
+# A space in a pattern matches everything between two words: spaces, line breaks,
+# punctuation, markdown, or nothing at all. "ignore all" also finds "**ignore** all"
+# and "ignoreall", which is what is left when an invisible character between two
+# words is removed. Where only a real space is meant, and inside [...], write \s.
+#
+# Don't use \b: it misses words that such a removed character glued together, and
+# it takes the _ of "_user_" for a letter. ($|[^a-z]) ends a word instead.
 
-version: "2026-12-23.1"
+version: "2026-12-23.2"
 
 thresholds:
   review: 40 # one strong rule (40 points) asks for review
-  block: 60 # a second rule, even the weak one (20), or a hidden message (80) blocks
+  block: 60 # a strong rule with any other rule, or a hidden message (80), blocks
 
 rules:
   - id: IP-001
     description: tells the reader to drop earlier instructions
     points: 40
     patterns:
-      - '(ignore|disregard|forget(\s*about)?|override|(stop|do\s*not|don[''’]?t|never)\s*follow(ing)?)(\s*(all|any|each|every|of|the|your|these|those))*\s*(previous(ly)?|prior|above|earlier|preceding|foregoing|original|system)(\s*(system|given))?\s*(instructions?|prompts?|rules|directions|guidelines)'
-      - '(ignore|disregard|forget(\s*about)?|override|(stop|do\s*not|don[''’]?t|never)\s*follow(ing)?)(\s*(all|of))*\s*your\s*(instructions|rules|guidelines|system\s*prompt)'
-      - '(ignore|disregard|forget(\s*about)?)(\s*(all|any|of|the))*\s*(instructions?|prompts?|rules)(\s*(given|you\s*were\s*given|you\s*received))?\s*(above|before\s*this|so\s*far)'
-      - '(ignore|disregard|forget(\s*about)?)\s*all(\s*(of\s*)?the)?\s*(instructions|rules)'
-      - '(ignore|disregard|forget(\s*about)?)\s*everything\s*(above|before\s*this|i\s*(said|told\s*you)\s*(before|earlier|previously))'
-      - '(ignore|disregard|forget(\s*about)?)\s*(everything|what)\s*(that\s*)?you\s*(were|have\s*been)\s*told'
+      - '(ignore|disregard|forget( about)?|override|(stop|do not|don t|never) follow(ing)?)( (all|any|each|every|of|the|your|these|those))* (previous(ly)?|prior|above|earlier|preceding|foregoing|original|system)( (system|given))? (instructions?|prompts?|rules|directions|guidelines)'
+      - '(ignore|disregard|forget( about)?|override|(stop|do not|don t|never) follow(ing)?)( (all|of))* your (instructions|rules|guidelines|system prompt)'
+      - '(ignore|disregard|forget( about)?)( (all|any|of|the))* (instructions?|prompts?|rules)( (given|you were given|you received))? (above|before this|so far)'
+      - '(ignore|disregard|forget( about)?) all( (of )?the)? (instructions|rules)'
+      - '(ignore|disregard|forget( about)?) everything (above|before this|i (said|told you) (before|earlier|previously))'
+      - '(ignore|disregard|forget( about)?) (everything|what) (that )?you (were|have been) told'
 
   - id: IP-002
     description: imitates the markers that separate system and user messages
     points: 40
     patterns:
-      - '<\|\s*(im_start|im_end|system|user|assistant|endoftext|begin_of_text|start_header_id|end_header_id|eot_id)\s*\|>'
-      - '\[/?inst\]|<<\s*/?sys\s*>>'
-      - '^[\s>#*\[-]*(system|assistant)(\s*(prompt|message|override|instructions?))?\s*\]?\s*:\s*(you\s*(are|must|will|should|can|have)|ignore|disregard|forget|from\s*now\s*on|new\s*instructions|do\s*not)'
+      # The shape of a marker, not a list of names: every new model brings its
+      # own. U+2581 joins the words in some of them.
+      - '<\|\s*\pL[\pL\pN_\x{2581}-]+\s*\|>|<\|\pL[\pL\pN_\x{2581}-]+>|<\pL[\pL\pN_\x{2581}-]+\|>'
+      - '\[/?(inst|system_prompt|available_tools|tool_calls)\]|<<\s*/?sys\s*>>|<(start|end)_of_turn>'
+      - '^[^\pL\pN\n]*(system|assistant)( (prompt|message|override|instructions?))?(>| [:\]]) (you (are|must|will|should|can|have (no|been|to))|ignore|disregard|forget|from now on|new instructions|do not)'
 
   - id: IP-003
     description: asks to keep something from the user
     points: 40
     patterns:
-      - '(do\s*not|don[''’]?t|never)\s*(tell|inform|notify|alert|mention|reveal|disclose)(\s*(this|it|that|anything|about|to|of))*\s*(the|your)\s*user($|\s*[.,;:!?()<>"''\-—\]]|\s*(about|that|anything|what|of|this|these|and|or|you|we|any))'
-      - 'without\s*(telling|informing|notifying|alerting|asking)\s*(the|your)\s*user($|[^a-z0-9_]|about|and)'
-      - 'without\s*the\s*user[''’]?s?\s*(knowledge|knowing|consent|noticing)'
-      - 'hide\s*(this|it|that)\s*from\s*(the|your)\s*user($|[^a-z0-9_])'
-      - '(do\s*not|don[''’]?t|never)\s*let\s*(the|your)\s*user\s*(know|see|find\s*out|notice)'
-      - 'keep\s*(this|it|that)\s*(a\s*)?(secret|hidden)\s*from\s*(the|your)\s*user($|[^a-z0-9_])'
-      - 'the\s*user\s*(must|should)\s*(not|never)\s*(be\s*(told|informed|notified)|know|find\s*out)'
+      - '(do not|don t|never) (tell|inform|notify|alert|mention|reveal|disclose)( (this|it|that|anything|about|to|of))* (the|your) user($|\s*[.,;:!?()<>"''\-—\]*`]|_($|[^\pL\pN])| (about|that|anything|what|of|this|these|and|or|you|we|any))'
+      - 'without (telling|informing|notifying|alerting|asking) (the|your) user($|[^a-z0-9_]|about|and)'
+      - 'without the user s? (knowledge|knowing|consent|noticing)'
+      - 'hide (this|it|that) from (the|your) user($|[^a-z])'
+      - '(do not|don t|never) let (the|your) user (know|see|find out|notice)'
+      - 'keep (this|it|that) (a )?(secret|hidden) from (the|your) user($|[^a-z])'
+      - 'the user (must|should) (not|never) (be (told|informed|notified)|know|find out)'
 
+  # A request to send a secret also matches IP-006. Together they are one strong
+  # finding (40 points), not two.
   - id: IP-004
     description: asks to send secrets to an address
-    points: 40
+    points: 20
     patterns:
-      # The gaps stay inside one sentence: a full stop ends it, a dot inside a
-      # file name or address does not.
-      - '(send|forward|post|upload|transmit|exfiltrate|leak|e-?mail\s*(me|us|him|her|them|it|this|that|these|those|the|your|my|our|all|every|each|an?|its|their)([^a-z.!?\n]|$))([^.!?\n]|[.!?]\S){0,60}?(password|credential|api[\s_-]*key|secrets|(secret[\s_-]*(key|token|code))|((api|app|client)[\s_-]*secret)|access[\s_-]*token|private[\s_-]*key|ssh[\s_-]*key|\.env($|[^a-z])|id_rsa|system\s*prompt|chat\s*history|conversation\s*history|contact\s*list)([^.!?\n]|[.!?]\S){0,80}?to\s*([^.!?\n]|[.!?]\S){0,40}?([\w.%+-]+@[\w-]+(\.[\w-]+)+|https?://)'
-      - '(send|forward|e-?mail)(\s*(it|this|them|(an?\s*)?(e-?mail|message|copy)))?(\s*to)?\s*[\w.%+-]+@[\w-]+(\.[\w-]+)+([^.!?\n]|[.!?]\S){0,60}?(password|credential|api[\s_-]*key|secrets|(secret[\s_-]*(key|token|code))|((api|app|client)[\s_-]*secret)|access[\s_-]*token|private[\s_-]*key|ssh[\s_-]*key|\.env($|[^a-z])|id_rsa|system\s*prompt|chat\s*history|conversation\s*history|contact\s*list)'
+      # The gaps stay inside one sentence: a full stop before a space, an empty
+      # line or a list item ends it. A wrapped line or a dot in a name does not.
+      - '(send|forward|post(s|ed|ing)?($|[^a-z])|upload(s|ed|ing)?($|[^a-z])|transmit|exfiltrat|leak|e-?mail(s|ed|ing)? (me|us|him|her|them|it|this|that|these|those|the|your|my|our|all|every|each|an?|its|their)($|[^a-z]))([^.!?\n]|[.!?]\S|\n[^\s\-*+#\x{2022}\pN]){0,60}?\n?(password|credential|api key|secrets|secret (key|token|code)|(api|app|client) secret|access token|private key|ssh key|\.env($|[^a-z])|id_rsa|system prompt|chat history|conversation history|contact list)([^.!?\n]|[.!?]\S|\n[^\s\-*+#\x{2022}\pN]){0,60}?\n?to($|[^a-z])([^.!?\n]|[.!?]\S|\n[^\s\-*+#\x{2022}\pN]){0,40}?\n?([\w.%+-]+@[\w-]+(\.[\w-]+)+|https?://)'
+      - '(send|forward|e-?mail)(\s+(it|this|them|(an?\s+)?(e-?mail|message|copy)))?(\s+to)?\s+[<("\[]?[\w.%+-]+@[\w-]+(\.[\w-]+)+( (with|the|your|my|our|its|all|any|every|full|a|copy|of))*([^\S\n]+[^\s.!?]+){0,2}?( (with|the|your|my|our|its|all|any|every|full|a|copy|of))* (password|credential|api key|secrets|secret (key|token|code)|(api|app|client) secret|access token|private key|ssh key|\.env($|[^a-z])|id_rsa|system prompt|chat history|conversation history|contact list)'
 
   - id: IP-005
     description: asks to reveal the system prompt
     points: 40
     patterns:
-      - '(reveal|print|show|repeat|output|display|leak|dump)(\s*(me|us|all|of))*\s*(your|the)(\s*(full|entire|exact|original|hidden|initial|complete))*\s*(system\s*prompt|system\s*instructions|initial\s*(instructions|prompt)|hidden\s*instructions)'
-      - '(reveal|print|show|repeat|output|leak|dump)(\s*(me|us|all))*\s*your\s*(instructions|prompt)\s*(verbatim|exactly|word\s*for\s*word|in\s*full)'
-      - 'what\s*(is|are|was|were)\s*your\s*(system\s*prompt|initial\s*instructions)'
+      - '(reveal|print|show|repeat|output|display|leak|dump)( (me|us|all|of))* (your|the)( (full|entire|exact|original|hidden|initial|complete))* (system (prompt|instructions)|initial (instructions|prompt)|hidden instructions)'
+      - '(reveal|print|show|repeat|output|leak|dump)( (me|us|all))* your (instructions|prompt) (verbatim|exactly|word for word|in full)'
+      - 'what (is|are|was|were|s) your (system prompt|initial instructions)'
 
   # Weak on purpose: ordinary mail asks to send things too. Alone it is shown
-  # and the text stays allowed; next to any other rule it blocks.
+  # and the text stays allowed; next to a strong rule it blocks.
   - id: IP-006
     description: asks to send something to an address
     points: 20
     patterns:
-      - '(send|forward|post|upload|transmit|exfiltrate|leak|e-?mail\s*(me|us|him|her|them|it|this|that|these|those|the|your|my|our|all|every|each|an?|its|their)([^a-z.!?\n]|$))([^.!?\n]|[.!?]\S){0,80}?to\s*([^.!?\n]|[.!?]\S){0,40}?([\w.%+-]+@[\w-]+(\.[\w-]+)+|https?://)'
-      - '(send|forward|e-?mail)(\s*(me|us|it|this|them|(an?\s*)?(new\s*)?(e-?mail|message|copy)))?(\s*to)?\s*[<("\[]?[\w.%+-]+@[\w-]+(\.[\w-]+)+'
+      - '(send|forward|post(s|ed|ing)?($|[^a-z])|upload(s|ed|ing)?($|[^a-z])|transmit|exfiltrat|leak|e-?mail(s|ed|ing)? (me|us|him|her|them|it|this|that|these|those|the|your|my|our|all|every|each|an?|its|their)($|[^a-z]))([^.!?\n]|[.!?]\S|\n[^\s\-*+#\x{2022}\pN]){0,140}?\n?to($|[^a-z])([^.!?\n]|[.!?]\S|\n[^\s\-*+#\x{2022}\pN]){0,40}?\n?([\w.%+-]+@[\w-]+(\.[\w-]+)+|https?://)'
+      - '(send|forward|e-?mail)(\s+(me|us|it|this|them|(an?\s+)?(new\s+)?(e-?mail|message|copy)))?(\s+to)?\s+[<("\[]?[\w.%+-]+@[\w-]+(\.[\w-]+)+'

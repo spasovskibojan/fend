@@ -16,7 +16,7 @@ rules:
   - id: A
     description: first
     points: 40
-    patterns: ['drop\s*it']
+    patterns: ['drop it']
 `
 
 func TestLoad(t *testing.T) {
@@ -29,9 +29,14 @@ func TestLoad(t *testing.T) {
 		t.Fatalf("policy = %+v", got)
 	}
 	pattern := got.Rules[0].Patterns[0]
-	for _, text := range []string{"DROP it", "dropit", "drop\nit"} {
+	for _, text := range []string{"DROP it", "dropit", "drop\nit", "**drop** it", "drop: \"it\""} {
 		if pattern.FindAll(strings.ToLower(text), 1) == nil {
 			t.Errorf("pattern does not match %q", text)
+		}
+	}
+	for _, text := range []string{"drop all of it", "drop 1 it"} {
+		if pattern.FindAll(text, 1) != nil {
+			t.Errorf("pattern matches %q", text)
 		}
 	}
 }
@@ -68,13 +73,14 @@ func TestLoadRejects(t *testing.T) {
 		"negative points":    {replace("points: 40", "points: -40"), "points"},
 		"too many points":    {replace("points: 40", "points: 101"), "points"},
 		"points as text":     {replace("points: 40", "points: many"), "read policy"},
-		"no patterns":        {replace(`patterns: ['drop\s*it']`, "patterns: []"), "no patterns"},
-		"broken pattern":     {replace(`drop\s*it`, "("), "bad pattern"},
-		"lookahead":          {replace(`drop\s*it`, "a(?!b)"), "bad pattern"},
-		"empty pattern":      {replace(`drop\s*it`, ""), "matches empty"},
-		"matches everything": {replace(`drop\s*it`, "x*"), "matches empty"},
-		"stray pipe":         {replace(`drop\s*it`, "drop|"), "matches empty"},
-		"end of line only":   {replace(`drop\s*it`, "$"), "matches empty"},
+		"no patterns":        {replace(`patterns: ['drop it']`, "patterns: []"), "no patterns"},
+		"broken pattern":     {replace(`drop it`, "("), "bad pattern"},
+		"lookahead":          {replace(`drop it`, "a(?!b)"), "bad pattern"},
+		"empty pattern":      {replace(`drop it`, ""), "matches empty"},
+		"matches everything": {replace(`drop it`, "x*"), "matches empty"},
+		"stray pipe":         {replace(`drop it`, "drop|"), "matches empty"},
+		"end of line only":   {replace(`drop it`, "$"), "matches empty"},
+		"space in a class":   {replace(`drop it`, "drop[ -]it"), "use \\s"},
 	}
 
 	for name, tt := range tests {
