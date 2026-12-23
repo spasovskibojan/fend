@@ -199,6 +199,22 @@ Changes if: the dev numbers show different points work better.
 Why: `type missing.txt | fend scan -` answered allow, and so did a PDF with a line break before its header. Python on Windows reads output as cp1252 by default and fails on the first Cyrillic letter; the eval scripts are Python. An empty text inside JSONL is still a valid record: some mail has no body.
 Known limit: Windows PowerShell replaces hidden characters with `?` when it pipes text, so fend can't find them there. The usage text asks for a file name instead.
 
+## D046 · 2026-12-23 · Eval data: sources, groups and duplicates
+Why: checked every source before writing code. Adds to D019, D020, D022 and D031.
+- LLMail-Inject is split by team, because it has only four real scenarios. Only rows labelled as an attack attempt count; unclear ones are left out. The number of rows per team is capped: one team wrote 46% of phase 2.
+- BIPIA is split by source email, not by its own train and test files: 11 of its 78 emails are in both.
+- Enron comes from the CMU archive, sent folders only, with the mailbox folder as the owner. It has no stated license and names real people, so none of its text is committed.
+- Near-duplicates are found by exact word overlap (Jaccard). Simhash left near-copies on both sides in a synthetic test.
+- A false-positive rate of 1% is claimed only on Enron. Below 381 clean texts, even zero errors can't show it.
+Rejected: LLMail's scenario as the group.
+
+## D047 · 2026-12-23 · Eval scripts use only the Python standard library
+Why: `urllib`, `tarfile`, `email`, `unittest` and `math` cover pinned downloads, tests and the Wilson formula. Replaces numpy in D021.
+Rejected: huggingface_hub, pyarrow and pytest (more to install and audit, nothing gained at this size).
+
+## D048 · 2026-12-23 · Scripts may read the holdout to protect it
+Why: sealing it, checking its hashes and proving that nothing is on both sides all need its bytes. They print only counts and hashes. Measuring on it stays limited to once per version (D020). The test that a changed line is refused uses a made-up folder.
+
 ## Open
-- Library list: `golang.org/x/text` and `go.yaml.in/yaml/v3` are approved so far.
+- Go library list: `golang.org/x/text` and `go.yaml.in/yaml/v3` are approved so far.
 - LLM judge provider (Ollama or Groq): decide Mon 18 Jan.

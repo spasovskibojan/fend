@@ -4,8 +4,10 @@
 *.pem
 *.key
 
-# Eval data (pinned by hash, downloaded locally)
+# Eval data and everything that contains its text (real people's emails)
 evals/data/
+evals/splits/
+evals/out/
 
 # Python
 __pycache__/
