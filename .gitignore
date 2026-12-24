@@ -16,3 +16,6 @@ __pycache__/
 
 # Go build output
 /bin/
+
+# Model files
+/sidecar/models/

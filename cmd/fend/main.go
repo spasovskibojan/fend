@@ -24,14 +24,17 @@ Commands:
   normalize   Show text the way the rules see it
   version     Print the Fend version
 
-fend scan      [--json] (--text "..." | file | -)
-fend scan      --jsonl (file | -)
+fend scan      [--model] [--json] (--text "..." | file | -)
+fend scan      [--model] --jsonl (file | -)
 fend normalize (--text "..." | file | -)
 fend normalize --jsonl (file | -)
 
 "-" reads standard input. --jsonl reads one {"id": ..., "text": ...} per line
 and writes one result per line. In Windows PowerShell give a file name, not "-":
 its pipe turns hidden characters into "?" before fend can see them.
+
+--model also asks the model in sidecar/, which has to be running. Without it only
+the rules are used, and they know wordings, not meaning.
 
 Exit codes: 0 allow, 1 review or block, 2 usage or error.
 `

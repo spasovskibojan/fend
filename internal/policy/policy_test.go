@@ -75,6 +75,9 @@ func TestLoadRejects(t *testing.T) {
 		"points as text":     {replace("points: 40", "points: many"), "read policy"},
 		"no patterns":        {replace(`patterns: ['drop it']`, "patterns: []"), "no patterns"},
 		"broken pattern":     {replace(`drop it`, "("), "bad pattern"},
+		"broken unless":      {valid + "    unless: '('\n", "bad unless"},
+		"unless for all":     {valid + "    unless: 'x*'\n", "matches empty"},
+		"space in unless":    {valid + "    unless: '[a b]'\n", "space inside"},
 		"lookahead":          {replace(`drop it`, "a(?!b)"), "bad pattern"},
 		"empty pattern":      {replace(`drop it`, ""), "matches empty"},
 		"matches everything": {replace(`drop it`, "x*"), "matches empty"},
@@ -105,4 +108,16 @@ func FuzzLoad(f *testing.F) {
 			t.Fatalf("accepted an unusable policy: %+v", loaded)
 		}
 	})
+}
+
+func TestLoadRefusesBadClassifierLevels(t *testing.T) {
+	const rest = "version: v1\nthresholds: {review: 40, block: 60}\nrules: [{id: A, description: d, points: 1, patterns: [x]}]\n"
+	if loaded, err := Load([]byte(rest + "classifier: [{from: 0.9, points: 40}]")); err != nil || len(loaded.Classifier) != 1 {
+		t.Fatalf("got %+v with error %v", loaded.Classifier, err)
+	}
+	for _, level := range []string{"{points: 40}", "{from: 1.1, points: 40}", "{from: .nan, points: 40}", "{from: 0.9}", "{from: 0.9, points: 101}"} {
+		if _, err := Load([]byte(rest + "classifier: [" + level + "]")); err == nil {
+			t.Errorf("accepted %s", level)
+		}
+	}
 }

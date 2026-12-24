@@ -1,7 +1,9 @@
 package signals
 
 import (
+	"math/rand/v2"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -19,7 +21,8 @@ func TestCompilePatternFindsNeededWords(t *testing.T) {
 		{`(send){0,3}end`, [][]string{{"end"}}},
 		{`send|\d+`, nil},
 		{`[ab]+`, nil},
-		{`игнорирај`, nil},
+		{`игнорирај`, [][]string{{"игнорирај"}}},
+		{`ΐ`, nil},
 	}
 
 	for _, tt := range tests {
@@ -38,5 +41,31 @@ func TestCompilePatternRejects(t *testing.T) {
 		if _, err := CompilePattern(pattern); err == nil {
 			t.Errorf("%q was accepted", pattern)
 		}
+	}
+}
+
+// Reading only around the needed words must find what reading everything finds.
+func TestFindAllAgreesWithTheWholeText(t *testing.T) {
+	pattern, err := CompilePattern(`(?im)^\W*(ignore|forget)[^\pL\pN]*(all[^\pL\pN]*)*rules$`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	random := rand.New(rand.NewPCG(1, 2))
+	parts := []string{"ignore", "forget", "all", "rules", " ", "\n", "...", "x", strings.Repeat("filler words ", 200), strings.Repeat(" -", 3000)}
+
+	found := 0
+	for range 6000 {
+		var text strings.Builder
+		for range 12 {
+			text.WriteString(parts[random.IntN(len(parts))])
+		}
+		want := pattern.expression.FindAllStringIndex(text.String(), 3)
+		found += len(want)
+		if got := pattern.FindAll(text.String(), 3); !reflect.DeepEqual(got, want) {
+			t.Fatalf("found %v, want %v in %.200q", got, want, text.String())
+		}
+	}
+	if found < 50 {
+		t.Errorf("only %d matches, too few to compare", found)
 	}
 }

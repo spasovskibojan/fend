@@ -14,6 +14,7 @@ type options struct {
 	path    string
 	jsonl   bool
 	json    bool
+	model   bool
 }
 
 // parseOptions reads the flags of one command. define adds the flags that only

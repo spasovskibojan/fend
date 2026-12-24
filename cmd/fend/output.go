@@ -54,8 +54,12 @@ func escapeUnless(keep func(rune) bool, text []byte) []byte {
 // quoted, so it can't draw anything on the terminal.
 func writeReport(out io.Writer, result scan.Result) error {
 	var report strings.Builder
-	fmt.Fprintf(&report, "%s  score %d of 100  (policy %s)\n",
-		strings.ToUpper(string(result.Verdict)), result.Score, result.Policy)
+	model := "not used"
+	if result.Model != "" {
+		model = result.Model
+	}
+	fmt.Fprintf(&report, "%s  score %d of 100  (policy %s, model %s)\n",
+		strings.ToUpper(string(result.Verdict)), result.Score, result.Policy, model)
 
 	if len(result.Signals) == 0 {
 		report.WriteString("nothing found\n")
@@ -66,6 +70,9 @@ func writeReport(out io.Writer, result scan.Result) error {
 			where := ""
 			if evidence.Hidden {
 				where = " (hidden)"
+			}
+			if evidence.Inside != "" {
+				where += " inside " + evidence.Inside
 			}
 			fmt.Fprintf(&report, "     bytes %d-%d  %s%s  %q\n",
 				evidence.Span.Start, evidence.Span.End, evidence.Reason, where, firstRunes(evidence.Text, maxShown))

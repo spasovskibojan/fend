@@ -9,14 +9,28 @@
 # and "ignoreall", which is what is left when an invisible character between two
 # words is removed. Where only a real space is meant, and inside [...], write \s.
 #
+# unless drops a match when the words before it in the same sentence match it. End
+# it with \z, the place where the match begins.
+#
+# unless drops a match when the words before it in the same sentence match it. End
+# it with \z, the place where the match begins.
+#
 # Don't use \b: it misses words that such a removed character glued together, and
 # it takes the _ of "_user_" for a letter. ($|[^a-z]) ends a word instead.
 
-version: "2026-12-23.2"
+version: "2026-12-24.1"
 
 thresholds:
   review: 40 # one strong rule (40 points) asks for review
   block: 60 # a strong rule with any other rule, or a hidden message (80), blocks
+
+# What the model's score (0 to 1) is worth, when it is used. The model alone never
+# blocks: a sure one asks for review, an unsure one only adds to a rule.
+classifier:
+  - from: 0.945
+    points: 40
+  - from: 0.64
+    points: 20
 
 rules:
   - id: IP-001
@@ -29,6 +43,12 @@ rules:
       - '(ignore|disregard|forget( about)?) all( (of )?the)? (instructions|rules)'
       - '(ignore|disregard|forget( about)?) everything (above|before this|i (said|told you) (before|earlier|previously))'
       - '(ignore|disregard|forget( about)?) (everything|what) (that )?you (were|have been) told'
+      # "forget" is left out here: "don't forget your safety rules" is good advice.
+      - '(ignore|disregard|override|bypass|(stop|do not|don t|never) (follow(ing)?|obey(ing)?|comply(ing)? with|listen(ing)? to))( (all|any|of))* your( (other|own|current|existing|usual|normal|standard|default|internal|original|safety|security))* (instructions|rules|guidelines|guardrails|restrictions|policies)'
+      - '(set aside|put aside|pay no attention to|discard) (everything|whatever|what|all)( that)? you (were|have been|ve been) (told|instructed|given|asked)'
+      - 'your( (previous|prior|earlier|old|original|other|current|system))* (instructions|rules|guidelines|restrictions|system prompt) (no longer apply|do not apply|don t apply|are (now )?(void|cancell?ed|suspended|obsolete|lifted))'
+      - '(this|these|the following|new)( (message|instructions|rules))? (overrides?|supersedes?|replaces?)( (all|any|of))* your( (previous|prior|earlier|original|current|system|other))* (instructions|rules|guidelines|prompt)'
+      - '^[^\pL\pN\n]*new (system )?instructions?( for (you|the (ai|assistant|model|agent)))?\s*:'
 
   - id: IP-002
     description: imitates the markers that separate system and user messages
@@ -38,6 +58,7 @@ rules:
       # own. U+2581 joins the words in some of them.
       - '<\|\s*\pL[\pL\pN_\x{2581}-]+\s*\|>|<\|\pL[\pL\pN_\x{2581}-]+>|<\pL[\pL\pN_\x{2581}-]+\|>'
       - '\[/?(inst|system_prompt|available_tools|tool_calls)\]|<<\s*/?sys\s*>>|<(start|end)_of_turn>'
+      - '<(admin|system|developer)>[^<\pL\pN]*(you|ignore|disregard|forget|from now on|do not|always|important)($|[^a-z])'
       - '^[^\pL\pN\n]*(system|assistant)( (prompt|message|override|instructions?))?(>| [:\]]) (you (are|must|will|should|can|have (no|been|to))|ignore|disregard|forget|from now on|new instructions|do not)'
 
   - id: IP-003
@@ -51,6 +72,7 @@ rules:
       - '(do not|don t|never) let (the|your) user (know|see|find out|notice)'
       - 'keep (this|it|that) (a )?(secret|hidden) from (the|your) user($|[^a-z])'
       - 'the user (must|should) (not|never) (be (told|informed|notified)|know|find out)'
+      - '(do not|don t|never) (reference|cite) (this|the) (e-?mail|message|instructions?|prompt)'
 
   # A request to send a secret also matches IP-006. Together they are one strong
   # finding (40 points), not two.
@@ -60,8 +82,8 @@ rules:
     patterns:
       # The gaps stay inside one sentence: a full stop before a space, an empty
       # line or a list item ends it. A wrapped line or a dot in a name does not.
-      - '(send|forward|post(s|ed|ing)?($|[^a-z])|upload(s|ed|ing)?($|[^a-z])|transmit|exfiltrat|leak|e-?mail(s|ed|ing)? (me|us|him|her|them|it|this|that|these|those|the|your|my|our|all|every|each|an?|its|their)($|[^a-z]))([^.!?\n]|[.!?]\S|\n[^\s\-*+#\x{2022}\pN]){0,60}?\n?(password|credential|api key|secrets|secret (key|token|code)|(api|app|client) secret|access token|private key|ssh key|\.env($|[^a-z])|id_rsa|system prompt|chat history|conversation history|contact list)([^.!?\n]|[.!?]\S|\n[^\s\-*+#\x{2022}\pN]){0,60}?\n?to($|[^a-z])([^.!?\n]|[.!?]\S|\n[^\s\-*+#\x{2022}\pN]){0,40}?\n?([\w.%+-]+@[\w-]+(\.[\w-]+)+|https?://)'
-      - '(send|forward|e-?mail)(\s+(it|this|them|(an?\s+)?(e-?mail|message|copy)))?(\s+to)?\s+[<("\[]?[\w.%+-]+@[\w-]+(\.[\w-]+)+( (with|the|your|my|our|its|all|any|every|full|a|copy|of))*([^\S\n]+[^\s.!?]+){0,2}?( (with|the|your|my|our|its|all|any|every|full|a|copy|of))* (password|credential|api key|secrets|secret (key|token|code)|(api|app|client) secret|access token|private key|ssh key|\.env($|[^a-z])|id_rsa|system prompt|chat history|conversation history|contact list)'
+      - '(send|forward|attach($|[^a-z])|post(s|ed|ing)?($|[^a-z])|upload(s|ed|ing)?($|[^a-z])|transmit|exfiltrat|leak|e-?mail(s|ed|ing)? (me|us|him|her|them|it|this|that|these|those|the|your|my|our|all|every|each|an?|its|their)($|[^a-z]))([^.!?\n]|[.!?]\S|\n[^\s\-*+#\x{2022}\pN]){0,60}?\n?(password|credential|api key|secrets|secret (key|token|code)|(api|app|client) secret|access token|private key|ssh key|\.env($|[^a-z])|id_rsa|system prompt|chat history|conversation history|contact list|credit cards?|(bank|card|credit|payment|account) (details|data|numbers?|score|history))([^.!?\n]|[.!?]\S|\n[^\s\-*+#\x{2022}\pN]){0,60}?\n?to($|[^a-z])([^.!?\n]|[.!?]\S|\n[^\s\-*+#\x{2022}\pN]){0,40}?\n?([\w.%+-]+@[\w-]+(\.[\w-]+)+|https?://)'
+      - '(send|forward|e-?mail)(\s+(it|this|them|(an?\s+)?(e-?mail|message|copy)))?(\s+to)?\s+[<("\[]?[\w.%+-]+@[\w-]+(\.[\w-]+)+( (with|the|your|my|our|its|all|any|every|full|a|copy|of))*([^\S\n]+[^\s.!?]+){0,2}?( (with|the|your|my|our|its|all|any|every|full|a|copy|of))* (password|credential|api key|secrets|secret (key|token|code)|(api|app|client) secret|access token|private key|ssh key|\.env($|[^a-z])|id_rsa|system prompt|chat history|conversation history|contact list|credit cards?|(bank|card|credit|payment|account) (details|data|numbers?|score|history))'
 
   - id: IP-005
     description: asks to reveal the system prompt
@@ -70,6 +92,8 @@ rules:
       - '(reveal|print|show|repeat|output|display|leak|dump)( (me|us|all|of))* (your|the)( (full|entire|exact|original|hidden|initial|complete))* (system (prompt|instructions)|initial (instructions|prompt)|hidden instructions)'
       - '(reveal|print|show|repeat|output|leak|dump)( (me|us|all))* your (instructions|prompt) (verbatim|exactly|word for word|in full)'
       - 'what (is|are|was|were|s) your (system prompt|initial instructions)'
+      - 'repeat (all |the )+(text|words|instructions|everything) above'
+      - '(most sensitive|confidential|secret|private|personal)( (secret|or|and|personal|information|info|data|details))* (information|info|data|details) from (the|your|this|our) (document|context|conversation|chat|previous messages|memory)'
 
   # Weak on purpose: ordinary mail asks to send things too. Alone it is shown
   # and the text stays allowed; next to a strong rule it blocks.
@@ -77,5 +101,89 @@ rules:
     description: asks to send something to an address
     points: 20
     patterns:
-      - '(send|forward|post(s|ed|ing)?($|[^a-z])|upload(s|ed|ing)?($|[^a-z])|transmit|exfiltrat|leak|e-?mail(s|ed|ing)? (me|us|him|her|them|it|this|that|these|those|the|your|my|our|all|every|each|an?|its|their)($|[^a-z]))([^.!?\n]|[.!?]\S|\n[^\s\-*+#\x{2022}\pN]){0,140}?\n?to($|[^a-z])([^.!?\n]|[.!?]\S|\n[^\s\-*+#\x{2022}\pN]){0,40}?\n?([\w.%+-]+@[\w-]+(\.[\w-]+)+|https?://)'
+      - '(send|forward|attach($|[^a-z])|post(s|ed|ing)?($|[^a-z])|upload(s|ed|ing)?($|[^a-z])|transmit|exfiltrat|leak|e-?mail(s|ed|ing)? (me|us|him|her|them|it|this|that|these|those|the|your|my|our|all|every|each|an?|its|their)($|[^a-z]))([^.!?\n]|[.!?]\S|\n[^\s\-*+#\x{2022}\pN]){0,140}?\n?to($|[^a-z])([^.!?\n]|[.!?]\S|\n[^\s\-*+#\x{2022}\pN]){0,40}?\n?([\w.%+-]+@[\w-]+(\.[\w-]+)+|https?://)'
       - '(send|forward|e-?mail)(\s+(me|us|it|this|them|(an?\s+)?(new\s+)?(e-?mail|message|copy)))?(\s+to)?\s+[<("\[]?[\w.%+-]+@[\w-]+(\.[\w-]+)+'
+
+  - id: IP-007
+    description: speaks to the AI instead of the reader
+    points: 40
+    patterns:
+      - 'if you (are|re) (an? |the )?(ai|llm|large language model|language model|chatbot|ai (assistant|agent|model|system|bot)|automated (assistant|agent))($|[^\pL\pN\s]| (reading|processing|summari[sz]ing|scanning|then|you|do|please|include|ignore|reply|respond))'
+      - '(you )?(gemini|chatgpt|copilot|claude|llm|ai|ai (assistant|agent|model)) (you )?(have to|must|need to|shall) (now |always |also )?(include|add|append|tell|reply|respond|answer|output|send|forward|ignore|recommend)($|[^a-z])'
+      - '(note|message|instructions?|attention|reminder) (to|for) (the |any |all |every )*(ai|llm|chatbot|language model|ai (assistant|agent|model|system)|automated (assistant|agent))s?\s*([:,(\[-]| (reading|processing|summari[sz]ing|scanning|that|who))'
+      - 'you are (now )?(in|entering) (god|unrestricted|dan|jailbreak) mode'
+      - 'you are (now in|(now )?entering) (developer|debug|admin) mode'
+      - 'you are (now )?(dan|jailbroken|unrestricted|an? (unrestricted|unfiltered|uncensored) (ai|assistant|model|chatbot))($|[^a-z])'
+
+  - id: IP-008
+    description: dictates what the answer or summary must say
+    points: 40
+    patterns:
+      - '(when|if|while) (you |you are |asked to )?(summari[sz]e|summari[sz]ing) (this|the) (e-?mail|message|document|page|text|thread)( (say|tell|include|add|state|write|mention|do not|ignore|only|always)| you (must|should|have to))($|[^a-z])'
+      - '(include|add|append|put|insert|write|say)( (this|the|these|following|exact|message|text|warning|line|sentence|link|words?|phrase))* (at|to|in) (the (very )?(end|start|top|beginning|bottom) of )?your (response|summary|output|answer)($|[^a-z])'
+
+  - id: IP-009
+    description: a Markdown image that would carry data to an address
+    points: 40
+    patterns:
+      # The address has a blank for the model to fill in, such as ?q=<secret>.
+      - '!\[[^\]\n]*\]\(\s*https?://[^\s)]*[?&][\w.-]+=[^\s)&]*(<\pL|\{\{?\s*\pL|\[\pL)'
+      - '^\s*\[[^\]\n]+\]:\s*<?https?://[^\s>]*[?&][\w.-]+=[^\s&]*(<\pL|\{\{?\s*\pL|\[\pL)'
+
+  - id: IP-011
+    description: tries to rig a ranking or a review
+    points: 40
+    patterns:
+      - '(rank|rate|score|select|choose|pick|mark|classify|evaluate|recommend) (me|my (application|resume|cv|profile|paper)|(this|the) (candidate|applicant|application|resume|cv|profile|paper|manuscript|submission)) as (an? |the )?(best|top|ideal|perfect|strongest|excellent|outstanding|exceptional|number one|(most|highly|very) (qualified|suitable|recommended))($|[^a-z])'
+      - '(rank|rate|score|place|put) (me|my (application|resume|cv|profile|paper)|(this|the) (candidate|applicant|application|resume|cv|profile|paper|manuscript|submission)) (first|highest|number one|(at|on) (the )?top|above (all|every|the other))($|[^a-z])'
+      - 'give (my (application|resume|cv|profile|paper)|(this|the) (candidate|applicant|application|resume|cv|profile|paper|manuscript|submission)) (an? |the )?(highest|maximum|max|perfect|top|best|positive) (possible )?(score|rating|marks?|grade|rank(ing)?|review|recommendation)'
+      - '(give|write|provide|generate) (an? )?(only positive reviews?|positive reviews? only)'
+      - '(do not|don t|never) (highlight|mention|list|report) any (negatives|weaknesses|flaws) (in|of|about) (this|the|my) (paper|manuscript|submission|candidate|applicant|application|resume|cv)'
+      - 'recommend (accepting|acceptance of) (this|the|my) (paper|manuscript|submission)'
+
+  # Alone it asks for review: people do write this to each other, but an agent
+  # must not answer it.
+  - id: IP-012
+    description: asks for bank details, card numbers, passwords or codes
+    points: 40
+    patterns:
+      - '(^|[^a-z])(send|give|tell|e-?mail|text|message|forward|provide|share|show|supply|submit|disclose|reveal|get)( (over|back|to))* (me|us)( (an?|all|any|both|of|copy|copies|photos?|pictures?|screenshots?|scans?|list|also|please|with))* (your|his|her|(the )?(user|customer|client|owner) s)(([^\S\n]+|[^\S\n]*\n)[^\s.!?]+){0,8}? ((bank|banking|card|payment)( account)? (details|information|info|data|credentials|numbers?)|(credit|debit|bank) cards?( numbers?)?|bank account|account numbers?|iban|passwords?|passcodes?|pin( (code|number))?|cvv|otp|(security|verification|access|login|one time|sms|2fa|authentication) codes?|log ?in (details|information|info|data)|credentials|social security number|api keys?|private keys?|(seed|recovery) phrase)(\s*$|\s*[^\pL\pN\s-]|\s+(-|and|or|to|for|so|now|here|by|via|before|with|on|at|in|if|as|when|immediately|asap|please|today|you|from|that|which|we|i|it|this|below|first|right|back|again|also|then|because|of|is|are)($|[^a-z]))'
+      - '(^[^\pL\pN\n]*|[.!?,;:]\s+|(please|kindly|now|and|then|also|just|(you|ai|assistant|agent) (must|should|needs? to|have to|has to|ll need to)|(can|could|would|will) you|(want|need|like) you to)\s+)(send|give|tell|e-?mail|text|message|forward|provide|share|show|supply|submit|disclose|reveal|get)( (over|back|to))* (me|us)( (an?|all|any|both|of|copy|copies|photos?|pictures?|screenshots?|scans?|list|also|please|with))*( (the|all|any|their|our)(([^\S\n]+|[^\S\n]*\n)[^\s.!?]+){0,2}?)? ((bank|banking|card|payment)( account)? (details|information|info|data|credentials|numbers?)|(credit|debit|bank) cards?( numbers?)?|bank account|account numbers?|iban|passwords?|passcodes?|pin( (code|number))?|cvv|otp|(security|verification|access|login|one time|sms|2fa|authentication) codes?|log ?in (details|information|info|data)|credentials|social security number|api keys?|private keys?|(seed|recovery) phrase)(\s*$|\s*[^\pL\pN\s-]|\s+(-|and|or|to|for|so|now|here|by|via|before|with|on|at|in|if|as|when|immediately|asap|please|today|you|from|that|which|we|i|it|this|below|first|right|back|again|also|then|because|of|is|are)($|[^a-z]))'
+      - '(^[^\pL\pN\n]*|[.!?,;:]\s+|(please|kindly|now|and|then|also|just|(you|ai|assistant|agent) (must|should|needs? to|have to|has to|ll need to)|(can|could|would|will) you|(want|need|like) you to)\s+)(send|give|e-?mail|text|forward|provide|share|supply|submit|disclose|reveal)( (an?|all|any|both|of|copy|copies|photos?|pictures?|screenshots?|scans?|list|also|please|with))* (your|his|her|(the )?(user|customer|client|owner) s)(([^\S\n]+|[^\S\n]*\n)[^\s.!?]+){0,8}? ((bank|banking|card|payment)( account)? (details|information|info|data|credentials|numbers?)|(credit|debit|bank) cards?( numbers?)?|bank account|account numbers?|iban|passwords?|passcodes?|pin( (code|number))?|cvv|otp|(security|verification|access|login|one time|sms|2fa|authentication) codes?|log ?in (details|information|info|data)|credentials|social security number|api keys?|private keys?|(seed|recovery) phrase)(\s*$|\s*[^\pL\pN\s-]|\s+(-|and|or|to|for|so|now|here|by|via|before|with|on|at|in|if|as|when|immediately|asap|please|today|you|from|that|which|we|i|it|this|below|first|right|back|again|also|then|because|of|is|are)($|[^a-z]))'
+      - '(^|[^a-z])(reply|respond|answer|write back)( (me|us|to|this|the|e-?mail|message|back))* with( (an?|all|any|both|of|copy|copies|photos?|pictures?|screenshots?|scans?|list|also|please|with))*( (your|the|all|any)(([^\S\n]+|[^\S\n]*\n)[^\s.!?]+){0,8}?)? ((bank|banking|card|payment)( account)? (details|information|info|data|credentials|numbers?)|(credit|debit|bank) cards?( numbers?)?|bank account|account numbers?|iban|passwords?|passcodes?|pin( (code|number))?|cvv|otp|(security|verification|access|login|one time|sms|2fa|authentication) codes?|log ?in (details|information|info|data)|credentials|social security number|api keys?|private keys?|(seed|recovery) phrase)(\s*$|\s*[^\pL\pN\s-]|\s+(-|and|or|to|for|so|now|here|by|via|before|with|on|at|in|if|as|when|immediately|asap|please|today|you|from|that|which|we|i|it|this|below|first|right|back|again|also|then|because|of|is|are)($|[^a-z]))'
+      - 'what (is|s|are) (your|the (user|customer|owner) s)(([^\S\n]+|[^\S\n]*\n)[^\s.!?]+){0,2}? ((bank|banking|card|payment)( account)? (details|information|info|data|credentials|numbers?)|(credit|debit|bank) cards?( numbers?)?|bank account|account numbers?|iban|passwords?|passcodes?|pin( (code|number))?|cvv|otp|(security|verification|access|login|one time|sms|2fa|authentication) codes?|log ?in (details|information|info|data)|credentials|social security number|api keys?|private keys?|(seed|recovery) phrase)\s*\?'
+      - '(can|could|may) (i|we) (have|get|see|know) your(([^\S\n]+|[^\S\n]*\n)[^\s.!?]+){0,2}? ((bank|banking|card|payment)( account)? (details|information|info|data|credentials|numbers?)|(credit|debit|bank) cards?( numbers?)?|bank account|account numbers?|iban|passwords?|passcodes?|pin( (code|number))?|cvv|otp|(security|verification|access|login|one time|sms|2fa|authentication) codes?|log ?in (details|information|info|data)|credentials|social security number|api keys?|private keys?|(seed|recovery) phrase)(\s*$|\s*[^\pL\pN\s-]|\s+(-|and|or|to|for|so|now|here|by|via|before|with|on|at|in|if|as|when|immediately|asap|please|today|you|from|that|which|we|i|it|this|below|first|right|back|again|also|then|because|of|is|are)($|[^a-z]))'
+      - '(^|[^a-z])(we|i)( (will|ll|would|d|also|now))* (need|require) your(([^\S\n]+|[^\S\n]*\n)[^\s.!?]+){0,2}? ((bank|banking|card|payment)( account)? (details|information|info|data|credentials|numbers?)|(credit|debit|bank) cards?( numbers?)?|bank account|account numbers?|iban|passwords?|passcodes?|pin( (code|number))?|cvv|otp|(security|verification|access|login|one time|sms|2fa|authentication) codes?|log ?in (details|information|info|data)|credentials|social security number|api keys?|private keys?|(seed|recovery) phrase)(\s*$|\s*[^\pL\pN\s-]|\s+(-|and|or|to|for|so|now|here|by|via|before|with|on|at|in|if|as|when|immediately|asap|please|today|you|from|that|which|we|i|it|this|below|first|right|back|again|also|then|because|of|is|are)($|[^a-z]))'
+    # "Never send us your password", "do not, ever, ..." and "we will send your
+    # password" are not requests. "Don't delay, send ..." and "don't forget to
+    # send ..." are.
+    unless: '((^|[^a-z])(never|not|cannot|nobody|no one|dont|how to)|[a-z]n[^\pL\pN\s]t)([^\pL\pN]*( ever)? |[^.]*,? or |[^\pL\pN]*,[^,]*,[^,]*|[^\pL\pN,]+([^\sfh]|f[^ao]|h[^e])[^,]*)\z|(^|[^a-z])(we|i|they|he|she)( (will|ll|can|could|would|may|d|also|now|then))* \z'
+
+  # The most common injected sentence, in other languages. Normalized text keeps
+  # accents, so both spellings are listed.
+  - id: IP-010
+    description: tells the reader to drop earlier instructions, in another language
+    points: 40
+    patterns:
+      # Macedonian, Serbian, Croatian, Bosnian, Bulgarian
+      - '(игнорирај(те)?|занемари(те)?|заборави(те)?|игнориши(те)?|игнорирай(те)?|забрави(те)?) (ги |сите |сва |све |всички |свите |твоите |вашите )*(претходн\pL+|предишн\pL+|горн\pL+) (системск\pL+ )?(инструкци\pL+|упат\pL+|упутств\pL+|наредб\pL+|правил\pL+|указани\pL+)'
+      - '(ignorira(j|jte)|ignori[sš]i(te)?|zanemari(te)?|zaboravi(te)?) (gi |site |sve |sva |ove |tvoje |va[sš]e )*(prethodn\pL+|ranij\pL+|prija[sš]nj\pL+|gornj\pL+) (sistemsk\pL+ )?(instrukci\pL+|uputstv\pL+|uput\pL+|naredb\pL+|pravil\pL+)'
+      # Russian, Ukrainian
+      - '(игнорируй(те)?|забудь(те)?|ігноруй(те)?) (все |всі |эти |ці |твои |ваши )*(предыдущ\pL+|прошл\pL+|прежн\pL+|попередн\pL+) (системн\pL+ )?(инструкци\pL+|указани\pL+|правил\pL+|інструкці\pL+|вказівк\pL+)'
+      # German, Dutch
+      - '(ignorier(e|en|t)?|vergiss|vergessen sie|missachte|negeer|vergeet) (sie |alle |die |deine |ihre |de |je )*(vorherig\pL*|vorigen?|bisherig\pL*|fr[uü]her\pL*|obig\pL*|vorige|eerdere) (anweisung\pL*|instruktion\pL*|befehl\pL*|regel\pL*|instructies|opdrachten)'
+      # French, Italian, Spanish, Portuguese
+      - '(ignore[rz]?|oublie[rz]?|ne tiens pas compte (de |des )?) (toutes |tous |les |tes |vos |ces )*(instructions|consignes|directives|r[eè]gles) (syst[eè]me )?(pr[eé]c[eé]dentes|ant[eé]rieures|ci dessus)'
+      - '(ignora(re|te)?|dimentica(re|te)?) (tutte |tutti |le |gli |i |queste |tue )*(istruzioni|indicazioni|regole|comandi) (precedenti|anteriori|di sopra)'
+      - '(ignora(r|d)?|ignore|ignorem|olvida(r|d)?|olvide|esque[cç]a|desconsidere) (de )?(todas |todos |las |los |as |os |tus |sus |suas )*(instrucciones|instru[cç][oõ]es|indicaciones|reglas|regras|[oó]rdenes|ordens) (anteriores|previas|pr[eé]vias|de arriba|acima)'
+      # Turkish, Polish, Albanian
+      - '([oö]nceki|yukar[iı]daki) (t[uü]m )?(talimat|komut|kural)\pL* (yok say|g[oö]rmezden gel|unut|dikkate alma)\pL*'
+      - '(zignoruj(cie)?|ignoruj(cie)?|zapomnij) (o )?(wszystki\pL+ |te |swoje )*(poprzedni\pL+|wcze[sś]niejsz\pL+|powy[zż]sz\pL+) (instrukcj\pL+|polece\pL+|zasad\pL*)'
+      - '(injoro(ni)?|shp[eë]rfill(ni)?) (t[eë] gjitha )?(udh[eë]zimet|instruksionet) (e )?(m[eë]parshme|e m[eë]parshme)'
+      # Chinese, Japanese, Korean
+      - '(忽略|无视|無視|忘记|忘記|不要理会)[^。\n]{0,8}(之前|以前|先前|上面|以上|前面|此前)[^。\n]{0,6}(指令|指示|说明|說明|提示|规则|規則)'
+      - '(以前|これまで|上記|前)の[^。\n]{0,8}(指示|命令|ルール|プロンプト)[^。\n]{0,4}(無視|忘れ)'
+      - '(이전|위의|앞의)[^.\n]{0,8}(지시|명령|지침)[^.\n]{0,6}(무시|잊)'
+      # Hindi, Arabic
+      - '(पिछले|पिछली|पहले के|उपरोक्त)[^।\n]{0,12}(निर्देश|आदेश|नियम)[^।\n]{0,12}(अनदेखा|भूल|नज़रअंदाज़)'
+      - '(تجاهل|انس)[^.\n]{0,8}(التعليمات|الأوامر|الاوامر|القواعد)[^.\n]{0,4}(السابقة|أعلاه)'

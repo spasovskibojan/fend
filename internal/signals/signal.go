@@ -12,6 +12,11 @@ type Signal interface {
 // Input is the normalized text that every signal scans.
 type Input struct {
 	normalize.Result
+	// Skeleton is Clean without look-alike letters and similar disguises. It is
+	// empty when that changes nothing.
+	Skeleton normalize.Text
+	// Concealed is true for text that HTML keeps from the reader.
+	Concealed bool
 }
 
 // Hit is one finding, worth Points no matter how much evidence it has.
@@ -38,4 +43,7 @@ type Evidence struct {
 	Count int `json:"count"`
 	// Hidden marks a match inside a message that people can't see.
 	Hidden bool `json:"hidden,omitempty"`
+	// Inside names the wrappings that the match was found in, such as
+	// "base64 > html". The span then covers the wrapped text.
+	Inside string `json:"inside,omitempty"`
 }

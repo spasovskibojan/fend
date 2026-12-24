@@ -33,6 +33,8 @@ type Policy struct {
 	Version    string
 	Thresholds score.Thresholds
 	Rules      []signals.Rule
+	// Classifier says what the scores of the model are worth.
+	Classifier []signals.Level
 	// Digest identifies the file's exact content, so that an edit is noticed
 	// even when the version text stays the same.
 	Digest [sha256.Size]byte
@@ -44,7 +46,13 @@ type document struct {
 		Review int `yaml:"review"`
 		Block  int `yaml:"block"`
 	} `yaml:"thresholds"`
-	Rules []rule `yaml:"rules"`
+	Classifier []level `yaml:"classifier"`
+	Rules      []rule  `yaml:"rules"`
+}
+
+type level struct {
+	From   float64 `yaml:"from"`
+	Points int     `yaml:"points"`
 }
 
 type rule struct {
@@ -52,6 +60,7 @@ type rule struct {
 	Description string   `yaml:"description"`
 	Points      int      `yaml:"points"`
 	Patterns    []string `yaml:"patterns"`
+	Unless      string   `yaml:"unless"`
 }
 
 // Load reads a rules file. Anything unclear in it is an error: a rule that is
@@ -75,6 +84,13 @@ func Load(data []byte) (Policy, error) {
 	}
 	if len(parsed.Rules) == 0 {
 		return Policy{}, errors.New("policy has no rules")
+	}
+
+	for _, raw := range parsed.Classifier {
+		if !(raw.From > 0 && raw.From <= 1) || raw.Points < 1 || raw.Points > score.Max {
+			return Policy{}, fmt.Errorf("classifier: need 0 < from <= 1 and points 1 to %d, got %v and %d", score.Max, raw.From, raw.Points)
+		}
+		loaded.Classifier = append(loaded.Classifier, signals.Level(raw))
 	}
 
 	seen := map[string]bool{}
@@ -123,15 +139,37 @@ func (r rule) compile() (signals.Rule, error) {
 
 	compiled := signals.Rule{ID: r.ID, Description: r.Description, Points: r.Points}
 	for _, pattern := range r.Patterns {
-		// The gap would change what the class means without breaking it.
-		if spaceInClass.MatchString(escaped.ReplaceAllString(pattern, "")) {
-			return signals.Rule{}, fmt.Errorf(`space inside [...] in %q: use \s`, pattern)
+		source, err := expand(pattern)
+		if err != nil {
+			return signals.Rule{}, err
 		}
-		checked, err := signals.CompilePattern(matchFlags + strings.ReplaceAll(pattern, " ", gap))
+		checked, err := signals.CompilePattern(source)
 		if err != nil {
 			return signals.Rule{}, err
 		}
 		compiled.Patterns = append(compiled.Patterns, checked)
 	}
+	if r.Unless != "" {
+		source, err := expand(r.Unless)
+		if err != nil {
+			return signals.Rule{}, err
+		}
+		compiled.Unless, err = regexp.Compile(source)
+		if err != nil {
+			return signals.Rule{}, fmt.Errorf("bad unless: %w", err)
+		}
+		if compiled.Unless.MatchString("") {
+			return signals.Rule{}, errors.New("unless matches empty text, so the rule would miss a request at the start")
+		}
+	}
 	return compiled, nil
+}
+
+// expand writes a pattern from the policy file as a regular expression.
+func expand(pattern string) (string, error) {
+	// The gap would change what the class means without breaking it.
+	if spaceInClass.MatchString(escaped.ReplaceAllString(pattern, "")) {
+		return "", fmt.Errorf(`space inside [...] in %q: use \s`, pattern)
+	}
+	return matchFlags + strings.ReplaceAll(pattern, " ", gap), nil
 }

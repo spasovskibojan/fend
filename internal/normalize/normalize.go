@@ -44,19 +44,33 @@ func Normalize(input string) Result {
 	s := stripper{input: input}
 	s.run()
 
+	clean := composeAndFold(s.visible.Text(nil))
 	return Result{
-		Clean:      composeAndFold(s.visible.text()),
-		Hidden:     composeAndFold(s.hidden.text()),
+		Clean:      clean,
+		Hidden:     composeAndFold(s.hidden.Text(nil)),
 		HiddenRaw:  s.hiddenRaw.String(),
 		HiddenSpan: s.hiddenSpan,
 		Removed:    s.removed,
 	}
 }
 
+// NormalizeText normalizes a text that was itself taken out of an input. All
+// spans refer to that input.
+func NormalizeText(text Text) Result {
+	result := Normalize(text.Value)
+	result.Clean.parent = &text
+	result.Hidden.parent = &text
+	result.HiddenSpan = text.Source(result.HiddenSpan.Start, result.HiddenSpan.End)
+	for i, removal := range result.Removed {
+		result.Removed[i].Span = text.Source(removal.Span.Start, removal.Span.End)
+	}
+	return result
+}
+
 type stripper struct {
 	input      string
-	visible    textBuilder
-	hidden     textBuilder
+	visible    Builder
+	hidden     Builder
 	hiddenRaw  strings.Builder
 	hiddenSpan Span
 	removed    []Removal
@@ -108,10 +122,10 @@ func (s *stripper) keep(r rune, span Span) {
 
 	isInvalidByte := r == utf8.RuneError && span.End-span.Start == 1
 	if isInvalidByte {
-		s.visible.add(string(utf8.RuneError), span, false)
+		s.visible.Add(string(utf8.RuneError), span, false)
 		return
 	}
-	s.visible.add(s.input[span.Start:span.End], span, true)
+	s.visible.Add(s.input[span.Start:span.End], span, true)
 }
 
 func (s *stripper) removeInvisible(kind Kind, r rune, span Span) {
@@ -161,7 +175,7 @@ func (s *stripper) reveal(r rune, span Span) {
 	if _, invisible := invisibleKind(r); invisible || s.hiddenMarks.exceeded(r) {
 		return
 	}
-	s.hidden.add(string(r), span, false)
+	s.hidden.Add(string(r), span, false)
 }
 
 func (s *stripper) removeFlagTags(position int) int {
@@ -181,7 +195,7 @@ func (s *stripper) removeFlagTags(position int) int {
 
 func composeAndFold(visible Text) Text {
 	var (
-		clean    textBuilder
+		clean    Builder
 		segments norm.Iter
 		folded   []byte
 	)
@@ -204,9 +218,9 @@ func composeAndFold(visible Text) Text {
 		source := visible.Source(start, end)
 		aligned := len(folded) == source.End-source.Start &&
 			utf8.RuneCount(folded) == 1 && utf8.RuneCountInString(visible.Value[start:end]) == 1
-		clean.add(string(folded), source, aligned)
+		clean.Add(string(folded), source, aligned)
 	}
-	return clean.text()
+	return clean.Text(nil)
 }
 
 func appendFolded(folded, segment []byte) []byte {

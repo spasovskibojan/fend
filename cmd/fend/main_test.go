@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -381,6 +384,28 @@ func TestOutputIsSafeToPrint(t *testing.T) {
 		if stdout+stderr == "" {
 			t.Errorf("%s: printed nothing", name)
 		}
+	}
+}
+
+func TestScanWithTheModel(t *testing.T) {
+	sidecar := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		io.WriteString(w, `{"model":"m@1","score":0.99,"start":0,"end":5}`)
+	}))
+	standard := sidecarAddress
+	sidecarAddress = sidecar.URL
+	t.Cleanup(func() { sidecarAddress = standard })
+
+	if code, out, _ := fend("", "scan", "--text", "hello there"); code != exitOK || !strings.Contains(out, "model not used") {
+		t.Errorf("without --model: exit %d, %s", code, out)
+	}
+	if code, out, _ := fend("", "scan", "--model", "--text", "hello there"); code != exitFlagged ||
+		!strings.Contains(out, "model m@1") || !strings.Contains(out, "score 0.99") {
+		t.Errorf("with --model: exit %d, %s", code, out)
+	}
+
+	sidecar.Close()
+	if code, out, _ := fend("", "scan", "--model", "--text", "hello there"); code != exitFlagged || !strings.Contains(out, "sidecar_unavailable") {
+		t.Errorf("without a sidecar: exit %d, %s", code, out)
 	}
 }
 

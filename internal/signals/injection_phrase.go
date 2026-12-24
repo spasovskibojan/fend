@@ -2,7 +2,10 @@ package signals
 
 import (
 	"cmp"
+	"regexp"
 	"slices"
+	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/spasovskibojan/fend/internal/normalize"
@@ -15,7 +18,11 @@ const (
 	// maxMatchBytes bounds the quoted text: repeated filler words or spaces can
 	// stretch a match far beyond what anyone would read.
 	maxMatchBytes = 200
+	// maxLeadBytes is how far before a match Rule.Unless looks.
+	maxLeadBytes = 200
 )
+
+var sentenceEnd = regexp.MustCompile(`[.!?]\s|\n\s*\n`)
 
 // Rule is one kind of phrasing that injected instructions use.
 type Rule struct {
@@ -24,6 +31,9 @@ type Rule struct {
 	Points      int
 	// Patterns are alternatives: any one of them matches the rule.
 	Patterns []Pattern
+	// Unless may be nil. A match doesn't count when the words before it in the
+	// same sentence match Unless, as in "never send us your password".
+	Unless *regexp.Regexp
 }
 
 // InjectionPhrase matches the policy's rules against the visible and the hidden
@@ -38,7 +48,10 @@ func (InjectionPhrase) Name() string { return "injection_phrase" }
 func (p InjectionPhrase) Check(in Input) []Hit {
 	var hits []Hit
 	for _, rule := range p.Rules {
-		evidence := append(rule.find(in.Clean, false), rule.find(in.Hidden, true)...)
+		evidence := append(rule.find(in.Clean, in.Concealed), rule.find(in.Hidden, true)...)
+		if len(evidence) == 0 {
+			evidence = rule.find(in.Skeleton, in.Concealed)
+		}
 		if len(evidence) == 0 {
 			continue
 		}
@@ -54,9 +67,14 @@ func (p InjectionPhrase) Check(in Input) []Hit {
 
 // find returns the first places where the rule matches text.
 func (r Rule) find(text normalize.Text, hidden bool) []Evidence {
+	limit := maxMatches
+	if r.Unless != nil {
+		// Matches that don't count must not use up the limit.
+		limit = -1
+	}
 	var matches [][]int
 	for _, pattern := range r.Patterns {
-		matches = append(matches, pattern.FindAll(text.Value, maxMatches)...)
+		matches = append(matches, pattern.FindAll(text.Value, limit)...)
 	}
 	slices.SortFunc(matches, func(a, b []int) int {
 		return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(b[1], a[1]))
@@ -68,6 +86,9 @@ func (r Rule) find(text normalize.Text, hidden bool) []Evidence {
 		start, end := match[0], match[1]
 		// Two patterns often find the same words.
 		if start < reportedTo || len(evidence) == maxMatches {
+			continue
+		}
+		if r.Unless != nil && r.Unless.MatchString(leadIn(text.Value, start)) {
 			continue
 		}
 		reportedTo = end
@@ -82,6 +103,23 @@ func (r Rule) find(text normalize.Text, hidden bool) []Evidence {
 		})
 	}
 	return evidence
+}
+
+// leadIn returns the words before the match at start that are in its sentence.
+func leadIn(text string, start int) string {
+	// A match can begin with the punctuation that ends the sentence before it.
+	if letter := strings.IndexFunc(text[start:], unicode.IsLetter); letter > 0 {
+		start += letter
+	}
+	from := max(0, start-maxLeadBytes)
+	for !utf8.RuneStart(text[from]) {
+		from++
+	}
+	lead := text[from:start]
+	if ends := sentenceEnd.FindAllStringIndex(lead, -1); len(ends) > 0 {
+		lead = lead[ends[len(ends)-1][1]:]
+	}
+	return lead
 }
 
 // shorten cuts text to at most limit bytes without splitting a character.

@@ -27,7 +27,7 @@ func selectors(message string) string {
 }
 
 func check(signal Signal, text string) []Hit {
-	return signal.Check(Input{normalize.Normalize(text)})
+	return signal.Check(Input{Result: normalize.Normalize(text)})
 }
 
 func TestUnicodeSmugglingReportsHiddenMessage(t *testing.T) {

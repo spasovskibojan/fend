@@ -2,6 +2,7 @@ package signals
 
 import (
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -104,5 +105,31 @@ func TestInjectionPhraseShortensLongQuotes(t *testing.T) {
 func TestInjectionPhraseWithoutMatches(t *testing.T) {
 	if got := check(phrase(`drop it`), "keep it"); got != nil {
 		t.Errorf("hits = %+v", got)
+	}
+}
+
+func TestInjectionPhraseUnlessTheWordsBeforeSayOtherwise(t *testing.T) {
+	signal := phrase("send it")
+	signal.Rules[0].Unless = regexp.MustCompile(`never[^,]*\z`)
+
+	tests := map[string]int{
+		"send it":                                                 1,
+		"never send it":                                           0,
+		"never\nsend it":                                          0,
+		"never do that. send it":                                  1,
+		"never do that\n\nsend it":                                1,
+		strings.Repeat("never send it. ", 5):                      0,
+		"never send it. never send it. send it.":                  1,
+		strings.Repeat("never send it. ", 5) + "now send it":      1,
+		"never " + strings.Repeat("š", maxLeadBytes) + " send it": 1,
+	}
+	for text, want := range tests {
+		evidence := 0
+		for _, hit := range check(signal, text) {
+			evidence += len(hit.Evidence)
+		}
+		if evidence != want {
+			t.Errorf("%q has %d matches, want %d", text, evidence, want)
+		}
 	}
 }

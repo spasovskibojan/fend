@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/spasovskibojan/fend/internal/classifier"
 	"github.com/spasovskibojan/fend/internal/policy"
 	"github.com/spasovskibojan/fend/internal/scan"
 	"github.com/spasovskibojan/fend/internal/score"
@@ -23,11 +24,12 @@ type scanLine struct {
 func runScan(args []string, std streams) int {
 	opts, err := parseOptions("scan", args, func(flags *flag.FlagSet, opts *options) {
 		flags.BoolVar(&opts.json, "json", false, "")
+		flags.BoolVar(&opts.model, "model", false, "")
 	})
 	if err != nil {
 		return usageError(std, err)
 	}
-	scanner, err := newScanner()
+	scanner, err := newScanner(opts.model)
 	if err != nil {
 		return fail(std, err)
 	}
@@ -38,12 +40,19 @@ func runScan(args []string, std streams) int {
 	return scanOne(scanner, opts, std)
 }
 
-func newScanner() (*scan.Scanner, error) {
+// sidecarAddress is a variable for the tests.
+var sidecarAddress = "http://127.0.0.1:8765"
+
+func newScanner(useModel bool) (*scan.Scanner, error) {
 	loaded, err := policy.Load(policies.Default)
 	if err != nil {
 		return nil, err
 	}
-	return scan.New(loaded)
+	scanner, err := scan.New(loaded)
+	if err != nil || !useModel {
+		return scanner, err
+	}
+	return scanner.WithClassifier(classifier.New(sidecarAddress))
 }
 
 func scanOne(scanner *scan.Scanner, opts options, std streams) int {

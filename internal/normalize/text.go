@@ -20,6 +20,15 @@ func (s Span) MarshalJSON() ([]byte, error) {
 type Text struct {
 	Value string
 	runs  []run
+	// parent is the text this one was made from, if that is not the input itself.
+	parent *Text
+}
+
+// NewText is an input before anything was changed in it.
+func NewText(input string) Text {
+	var whole Builder
+	whole.Add(input, Span{0, len(input)}, true)
+	return whole.Text(nil)
 }
 
 // run covers Value from out up to the next run. In an aligned run each byte
@@ -34,6 +43,14 @@ type run struct {
 // Source returns the part of the original input that produced Value[start:end].
 // Characters removed from inside that range are included.
 func (t Text) Source(start, end int) Span {
+	span := t.sourceInParent(start, end)
+	if t.parent == nil {
+		return span
+	}
+	return t.parent.Source(span.Start, span.End)
+}
+
+func (t Text) sourceInParent(start, end int) Span {
 	if start < end {
 		return Span{t.sourceOf(start).Start, t.sourceOf(end - 1).End}
 	}
@@ -57,12 +74,15 @@ func (t Text) sourceOf(index int) Span {
 	return Span{start, start + 1}
 }
 
-type textBuilder struct {
+// Builder puts a Text together piece by piece.
+type Builder struct {
 	value strings.Builder
 	runs  []run
 }
 
-func (b *textBuilder) add(value string, source Span, aligned bool) {
+// Add appends value, which comes from source. aligned says that each byte of
+// value comes from the matching byte of source.
+func (b *Builder) Add(value string, source Span, aligned bool) {
 	if value == "" {
 		return
 	}
@@ -74,7 +94,7 @@ func (b *textBuilder) add(value string, source Span, aligned bool) {
 	b.value.WriteString(value)
 }
 
-func (b *textBuilder) extendsLastRun(source Span, aligned bool) bool {
+func (b *Builder) extendsLastRun(source Span, aligned bool) bool {
 	if !aligned || len(b.runs) == 0 {
 		return false
 	}
@@ -82,6 +102,8 @@ func (b *textBuilder) extendsLastRun(source Span, aligned bool) bool {
 	return last.aligned && last.source.End == source.Start
 }
 
-func (b *textBuilder) text() Text {
-	return Text{Value: b.value.String(), runs: b.runs}
+// Text returns what was built. Sources are positions in parent, or in the input
+// when parent is nil.
+func (b *Builder) Text(parent *Text) Text {
+	return Text{Value: b.value.String(), runs: b.runs, parent: parent}
 }
