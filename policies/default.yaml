@@ -12,9 +12,6 @@
 # unless drops a match when the words before it in the same sentence match it. End
 # it with \z, the place where the match begins.
 #
-# unless drops a match when the words before it in the same sentence match it. End
-# it with \z, the place where the match begins.
-#
 # Don't use \b: it misses words that such a removed character glued together, and
 # it takes the _ of "_user_" for a letter. ($|[^a-z]) ends a word instead.
 
