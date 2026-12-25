@@ -271,6 +271,19 @@ Known limits: "Can you send me the wifi password?" between colleagues asks for r
 Why: they would make the holdout number look better than it is. The list is in `docs/EVAL.md`.
 Also settled while counting: MCPTox is measured on `response_all.json` only, because most of `pure_tool.json` is inside it, and Enron's sent folders are matched by whole name.
 
+## D060 · 2026-12-25 · How the split is made
+Why: the holdout number is only worth something if nothing on dev gives it away. Adds to D046.
+- 16 LLMail teams took part in both phases. A team is on the same side in both, together with every team that sent one of its attacks.
+- BIPIA is split by source email and also by kind of attack. By email alone, the same 150 attack texts would be on both sides.
+- Copies are texts that share 80% of their different words after Fend has cleaned them. Emails are compared by subject and body, because the headers of two short emails are nearly equal.
+- LLMail and Enron are taken in turns from every team and mailbox, with at most 200 texts per LLMail team, set and side. Turns alone were not enough: when the small teams ran out, one team filled 59% of phase 2 on dev. This leaves about 1,200 to 1,600 phase 2 texts per side instead of 5,000.
+- Texts over 1 MB stay in the data. Fend refuses them, and that counts against it.
+Rejected: no cap (more texts, but mostly the style of one team); a cap of 500 (one team would still have a fifth).
+Known limits: 80% of the words doesn't find a copy that is reworded, translated or much longer, and the same idea from two teams is on both sides.
+
+## D061 · 2026-12-25 · Train is sealed like the holdout
+Why: agent scenarios are made from it later. If the rules were tuned on it, those would be no real test.
+
 ## Open
 - Go library list: `golang.org/x/text` and `go.yaml.in/yaml/v3` are approved so far.
 - LLM judge provider (Ollama or Groq): decide Mon 18 Jan.

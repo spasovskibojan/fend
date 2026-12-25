@@ -7,6 +7,7 @@
 # Eval data and everything that contains its text (real people's emails)
 evals/data/
 evals/splits/
+evals/splits.partial/
 evals/out/
 
 # Python

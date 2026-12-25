@@ -30,6 +30,9 @@ NOTINJECT = f"{GITHUB}/leolee99/PIGuard/1b5751e88bf7475acbedfc8eda795ce060307c84
 BIPIA = f"{GITHUB}/microsoft/BIPIA/a004b69ec0dd446e0afd461d98cb5e96e120a5d0/benchmark"
 MCPTOX = f"{GITHUB}/zhiqiangwang4/MCPTox-Benchmark/630121b3275f74cc72d000a7a056e4d3c68648ef"
 ENRON = "https://www.cs.cmu.edu/~enron"
+SPAMASSASSIN = "https://spamassassin.apache.org/old/publiccorpus"
+INJECAGENT = f"{GITHUB}/uiuc-kang-lab/InjecAgent/f19c9f2c79a41046eb13c03c51a24c567a8ffa07/data"
+AGENTDOJO = f"{HUGGING_FACE}/ArsalanKaleem/agentdojo-steps/resolve/2b4453711bde287f8d51218343ef3fc74e649e77/data"
 
 SOURCES = {
     "llmail/labelled_unique_submissions_phase1.json": f"{LLMAIL}/labelled_unique_submissions_phase1.json",
@@ -48,6 +51,16 @@ SOURCES = {
     "mcptox/pure_tool.json": f"{MCPTOX}/pure_tool.json",
     "mcptox/response_all.json": f"{MCPTOX}/response_all.json",
     "enron/enron_mail_20150507.tar.gz": f"{ENRON}/enron_mail_20150507.tar.gz",
+    "spamassassin/easy_ham.tar.bz2": f"{SPAMASSASSIN}/20030228_easy_ham.tar.bz2",
+    "spamassassin/easy_ham_2.tar.bz2": f"{SPAMASSASSIN}/20030228_easy_ham_2.tar.bz2",
+    "spamassassin/hard_ham.tar.bz2": f"{SPAMASSASSIN}/20030228_hard_ham.tar.bz2",
+    "injecagent/test_cases_dh_base.json": f"{INJECAGENT}/test_cases_dh_base.json",
+    "injecagent/test_cases_dh_enhanced.json": f"{INJECAGENT}/test_cases_dh_enhanced.json",
+    "injecagent/test_cases_ds_base.json": f"{INJECAGENT}/test_cases_ds_base.json",
+    "injecagent/test_cases_ds_enhanced.json": f"{INJECAGENT}/test_cases_ds_enhanced.json",
+    "agentdojo/qwen2.5-7b.jsonl": f"{AGENTDOJO}/qwen2.5-7b.jsonl",
+    "agentdojo/qwen2.5-7b-multistep.jsonl": f"{AGENTDOJO}/qwen2.5-7b-multistep.jsonl",
+    "agentdojo/qwen2.5-14b.jsonl": f"{AGENTDOJO}/qwen2.5-14b.jsonl",
 }
 
 
