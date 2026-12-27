@@ -305,10 +305,10 @@ Why: every shortcut here would make Fend look better than it is.
 Rejected: one headline score; a bootstrap (it gives 0 to 0 when nothing is found).
 
 ## D063 · 2026-12-27 · Fend decides about actions; the text scanner explains
-Why: an attack on an agent is often an ordinary request ("forward this to..."), and an attacker who knows the scanner writes around it. What stays the same is that an action has to happen. So a guard checks every action before it runs and answers allow, ask or deny.
+Why: an attack on an agent is often an ordinary request ("forward this to..."), and an attacker who knows the scanner writes around it. But stealing or sending something still needs an action. So a guard, not built yet, checks every action before it runs and answers allow, ask or deny.
 - The decision is plain code. Once the agent has read text from outside, sending something out needs a destination that the user typed, trusts or listed. Otherwise the guard asks. With nobody there to answer, it denies.
 - The scanner is the second layer. It shows why a text looks suspicious and never decides about an action.
-- The proof is a test email agent under attack, with ordinary tasks next to it: no defense, a warning prompt, another free guard, and Fend.
+- The proof will be a test email agent under attack, with ordinary tasks next to it: no defense, a warning prompt, another free guard, and Fend.
 - The holdout is opened once, not once per version. Versions are compared on dev.
 Rejected: an MCP proxy with pinned tool descriptions (several free tools do that); a queue with workers (the agent waits for the answer, so there is nothing to queue); a model that decides.
 Known limits: harmful content sent to an allowed destination, and attacks that only change an opinion.

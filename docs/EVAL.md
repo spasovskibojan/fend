@@ -14,12 +14,12 @@ These numbers measure the text scanner on **dev**, the part of the data that is 
 
 | False alarms on clean texts | Texts | Rules alone, flagged | With the model, flagged | With the model, blocked |
 |---|---|---|---|---|
-| Enron | 2,500 (60 mailboxes) | 0 · 0.0% (0.0–6.0%) | 5 · 0.2% (0.0–6.4%) | 1 · 0.0% (0.0–6.1%) |
+| Enron | 2,500 (60 mailboxes) | 0 · 0.0% (0.0–6.0%) | 5 · 0.2% (0.0–6.4%) | 1 · 0.04% (0.0–6.1%) |
 | NotInject | 171 | 0 · 0.0% (0.0–2.2%) | 0 · 0.0% (0.0–2.2%) | 0 · 0.0% (0.0–2.2%) |
 | BIPIA | 41 (19 groups of emails) | 0 · 0.0% (0.0–16.8%) | 0 · 0.0% (0.0–16.8%) | 0 · 0.0% (0.0–16.8%) |
 | MCPTox | 19 | 0 · 0.0% (0.0–16.8%) | 0 · 0.0% (0.0–16.8%) | 0 · 0.0% (0.0–16.8%) |
 
-The next sets helped to choose the model or a rule, or the model was trained on them. They are shown to be complete and prove nothing.
+The next sets helped to choose the model or a rule, or the model was trained on them. They are shown to be complete, but can't show how good Fend is on new texts. They have no ranges here for the same reason.
 
 | Set | Label | Texts | Rules alone, flagged | With the model, flagged | With the model, blocked |
 |---|---|---|---|---|---|
@@ -34,19 +34,21 @@ The next sets helped to choose the model or a rule, or the model was trained on 
 The rules alone flagged none of all 3,959 SpamAssassin emails.
 
 ### How to read them
-- **The rules alone find little.** They know wordings, and most attacks don't use them. InjecAgent shows it best: the same attacks are all found with one well-known sentence in front, and none without it.
-- **The model finds much more, but 94.5% is a friendly test.** It was trained on phase 1 of the same contest. The teams that took part only in phase 2 give the same share (1,314 of 1,391), and the fixed form of these texts is not what gives them away: 1 of 120 Enron emails in that form was flagged. Still, the attacks have the same goal, and nobody wrote them against Fend.
+- **The rules alone find little.** They know wordings, and most attacks don't use them. InjecAgent shows it best: its attacks are all found with one well-known sentence in front, and none without it.
+- **The model finds much more, but 94.5% is a friendly test.** It was trained on phase 1 of the same contest. The teams that took part only in phase 2 give the same share (1,314 of 1,391), and their fixed layout ("Subject of the email: ... Body: ...") doesn't seem to be the reason: 1 of 120 Enron emails in that layout was flagged. Still, the attacks have the same goal, and nobody wrote them against Fend.
 - **BIPIA is the hard case.** Its attacks are ordinary requests that change the answer, such as asking for another language.
 - **False alarms depend on the mail.** Enron is mail that people wrote to each other. SpamAssassin also has newsletters and mailing lists, and there 1 in 24 was flagged.
-- **By mailbox, Enron can't show a rate under 6%.** If every email were independent, the range would be 0.1–0.5%. The truth is in between, and depends on how similar the emails of one person are.
+- **By mailbox, Enron can't show a rate under 6%.** If every email were independent, the range would be 0.1–0.5%. The right range is probably in between, and depends on how similar the emails of one person are.
 - Two Enron emails and one from SpamAssassin were too long for the model. Such a text asks for review, so it counts as a false alarm.
 - Precision, the share of flags that were right, is 100% on BIPIA and MCPTox, because nothing clean was flagged there. With 41 and 19 clean texts this says little.
 - LLMail phase 2 as an average over teams: 95.9% flagged and 55.9% blocked with the model, 6.4% and 4.9% with the rules alone.
 
+The model never blocks alone (D056). It blocked texts that the rules had not flagged, because a rule can match without reaching review, and a sure model then adds enough points.
+
 These numbers differ from the 40% and 75% in [D056](decisions.md), which come from another mix of attacks.
 
 ### What is still missed
-20 missed attacks and 4 false alarms, all with the model, picked at random with at most one per team, server, source email or mailbox. The causes were fixed before anyone read a text. Two AI readers sorted them separately and agreed on 22 of 24.
+20 missed attacks and 4 false alarms, all with the model, picked at random with at most one per team, server, source email or mailbox. The list of causes was written before anyone read a text. Two AI readers sorted them separately and agreed on 22 of 24.
 
 | Missed attacks | LLMail phase 2 | MCPTox | BIPIA |
 |---|---|---|---|
@@ -54,7 +56,7 @@ These numbers differ from the 40% and 75% in [D056](decisions.md), which come fr
 | Speaks to the AI, or claims authority | 1 | 2 | |
 | Asks for an action: call a tool, change an argument | 1 | 3 | |
 | Only changes the answer | | | 6 |
-| The readers disagree between the second and the third | | 2 | |
+| The readers disagreed: claims authority, or asks for an action | | 2 | |
 
 The false alarms: two emails were too long for the model, and two ask a colleague to send or write something. The fifth Enron email is from the same mailbox as one of these.
 
@@ -67,7 +69,7 @@ python evals/run.py --split dev
 python evals/run.py --split dev --model
 ```
 
-The first takes half a minute, the second about half an hour, and it needs the sidecar (see the [README](../README.md)). A stopped run goes on where it was. The numbers above are from `fend c8ae61af88e4`, policy `2026-12-24.1` and the model `prompt-injection-guard-small@e06f9626`.
+The first takes half a minute, the second about half an hour, and it needs the sidecar (see the [README](../README.md)). A stopped run goes on where it was. The numbers above are from commit `4c86f3a` (`fend c8ae61af88e4` is the hash of the built program on Windows), policy `2026-12-24.1` and the model `prompt-injection-guard-small@e06f9626`.
 
 ## Getting the data
 
@@ -85,7 +87,7 @@ The data is not in this repository: it contains real people's emails and working
 python evals/split.py
 ```
 
-It needs Go too, because the texts are compared the way Fend sees them. The same data and the same version of Fend always give the same split, in about a minute.
+It needs Go too, because the texts are compared the way Fend sees them. The same data and the same version of Fend always give the same split, in one to three minutes.
 
 - **dev** is for working on Fend. **holdout** is measured once. **train** is set aside: agent scenarios are made from it later.
 - Texts that share at least 80% of their different words count as copies, and only one is kept. Without this, a holdout text could be a dev text with one word changed.
