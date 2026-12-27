@@ -18,6 +18,7 @@ Rejected: gRPC.
 ## D004 · 2026-12-20 · Raw JSON-RPC stdio proxy
 Why: only 2 methods to inspect; no SDK needed for that.
 Rejected: MCP SDK; Streamable HTTP (deferred).
+Replaced by D063.
 
 ## D005 · 2026-12-20 · stdlib `net/http` routing
 Why: Go 1.22+ has method-based routes.
@@ -85,6 +86,7 @@ Rejected: unpinned downloads; InjecAgent.
 ## D020 · 2026-12-20 · Group splits + sealed holdout, run once per version
 Why: honest numbers; no families leaking across the split.
 Rejected: random split.
+Partly replaced by D063.
 
 ## D021 · 2026-12-20 · Wilson intervals, hand-written (numpy)
 Why: no scikit-learn dependency.
@@ -97,6 +99,7 @@ Rejected: all ~462k rows (HF count; the "208k" figure in older notes is wrong).
 ## D023 · 2026-12-20 · Canonical-JSON pin hash
 Why: whitespace changes don't raise alarms.
 Rejected: hashing raw bytes.
+Replaced by D063.
 
 ## D024 · 2026-12-20 · Tool capability labels live in the policy
 Why: MCP doesn't declare capabilities reliably.
@@ -110,10 +113,12 @@ Changes if: a user needs a cloud deployment.
 ## D026 · 2026-12-20 · End-to-end agent benchmark
 Why: the one result that sets Fend apart: attack success raw vs defensive prompt vs Fend, on small local models.
 Rejected: detector numbers only.
+Partly replaced by D063.
 
 ## D027 · 2026-12-21 · Runs fully locally with no paid services
 Why: anyone can run Fend and reproduce every number for free. The agent benchmark stays at three arms (raw, defensive prompt, Fend) on local models.
 Rejected: a paid frontier model as a fourth arm.
+Partly replaced by D063.
 
 ## D028 · 2026-12-21 · Thin end-to-end slice first, then iterate on dev numbers
 Why: a measured baseline at the end of week 1; each later change is one idea, measured on dev, kept or rejected here with the reason.
@@ -122,10 +127,12 @@ Rejected: building each feature fully before the next.
 ## D029 · 2026-12-21 · First user: a developer using an MCP client
 Why: trying it means changing one line of config in Claude Desktop or Claude Code; a blocked rug pull is easy to see. The proxy comes right after the core engine.
 Rejected: teams integrating the API first (more work and more trust needed before the first try).
+Replaced by D063.
 
 ## D030 · 2026-12-21 · `review` in the proxy passes the call through and logs it with evidence
 Why: only certain cases block. Stopping the agent on unclear cases would break normal work.
 Rejected: pausing every unclear call for human approval in v0.1.
+Replaced by D063.
 
 ## D031 · 2026-12-21 · Clean emails: ~5,000 sampled from Enron, split by mailbox owner
 Why: about 440 clean examples (BIPIA clean emails + NotInject) can't support a 1% FPR claim: 4 errors in 440 gives a 95% range of 0.35–2.3%. With 5,000 the range is about 0.7–1.3%.
@@ -135,9 +142,11 @@ Changes if: a modern, consented email corpus becomes available (Enron is from 20
 ## D032 · 2026-12-21 · Exfiltration: one server in v0.1, across servers in v1.0
 Why: an MCP client starts one proxy per server, so no single proxy sees "read on server A, send on server B". In v1.0 the proxies report session events to `fendd`.
 Rejected: shared state between proxies in v0.1.
+Replaced by D063.
 
 ## D033 · 2026-12-21 · Queue and workers in v1.0
 Replaces D012. Why: v0.2 goes to PDFs and the classifier, which move accuracy; the queue is reliability work for v1.0.
+Replaced by D063.
 
 ## D034 · 2026-12-21 · LLM judge, receipts, Grafana and load test are built only if measurements justify them
 Why: accuracy and reliability come first. The judge is built only if review-band misses are a top error group.
@@ -295,6 +304,15 @@ Why: every shortcut here would make Fend look better than it is.
 - The model reads 1,000 random SpamAssassin emails of 3,959. The set helped to choose the model, so it proves nothing, and all of it would take longer than the other sets together.
 Rejected: one headline score; a bootstrap (it gives 0 to 0 when nothing is found).
 
+## D063 · 2026-12-27 · Fend decides about actions; the text scanner explains
+Why: an attack on an agent is often an ordinary request ("forward this to..."), and an attacker who knows the scanner writes around it. What stays the same is that an action has to happen. So a guard checks every action before it runs and answers allow, ask or deny.
+- The decision is plain code. Once the agent has read text from outside, sending something out needs a destination that the user typed, trusts or listed. Otherwise the guard asks. With nobody there to answer, it denies.
+- The scanner is the second layer. It shows why a text looks suspicious and never decides about an action.
+- The proof is a test email agent under attack, with ordinary tasks next to it: no defense, a warning prompt, another free guard, and Fend.
+- The holdout is opened once, not once per version. Versions are compared on dev.
+Rejected: an MCP proxy with pinned tool descriptions (several free tools do that); a queue with workers (the agent waits for the answer, so there is nothing to queue); a model that decides.
+Known limits: harmful content sent to an allowed destination, and attacks that only change an opinion.
+Replaces D004, D023, D029, D030, D032, D033, and parts of D020, D026 and D027.
+
 ## Open
 - Go library list: `golang.org/x/text` and `go.yaml.in/yaml/v3` are approved so far.
-- LLM judge provider (Ollama or Groq): decide Mon 18 Jan.
