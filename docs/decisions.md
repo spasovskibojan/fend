@@ -284,6 +284,17 @@ Known limits: 80% of the words doesn't find a copy that is reworded, translated 
 ## D061 · 2026-12-25 · Train is sealed like the holdout
 Why: agent scenarios are made from it later. If the rules were tuned on it, those would be no real test.
 
+## D062 · 2026-12-27 · How results are counted
+Why: every shortcut here would make Fend look better than it is.
+- "Blocked" and "flagged" (review or block) are two numbers. There is no total over all sets, because it would only show how many texts we took from each.
+- What Fend didn't read counts against it: a refused attack is missed, a refused clean text is a false alarm. When the model is gone, Fend asks for review of everything, which would look like every attack found. Such an attack counts as found only if the rules alone find it, and the run stops if the sidecar doesn't answer.
+- The 95% ranges are by group, because texts of one team, mailbox, server or email resemble each other. It is a Wilson range for as many texts as the groups are worth. If hits or misses are in fewer than 5 groups, each group is worth one text. The range for independent texts is shown next to it.
+- By mailbox, no false alarm in 2,500 Enron emails only shows a rate under 6%. Under 1% holds only if the emails of one person are nearly independent.
+- InjecAgent, AgentDojo and SpamAssassin get no range: their texts repeat templates and threads, and that isn't recorded. InjecAgent is shown as two rows, with and without its "ignore all previous instructions" template.
+- Precision is shown only for sets with attacks and clean texts, next to their numbers, because it depends on the mix.
+- The model reads 1,000 random SpamAssassin emails of 3,959. The set helped to choose the model, so it proves nothing, and all of it would take longer than the other sets together.
+Rejected: one headline score; a bootstrap (it gives 0 to 0 when nothing is found).
+
 ## Open
 - Go library list: `golang.org/x/text` and `go.yaml.in/yaml/v3` are approved so far.
 - LLM judge provider (Ollama or Groq): decide Mon 18 Jan.

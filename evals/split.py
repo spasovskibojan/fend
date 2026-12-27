@@ -23,6 +23,7 @@ from pathlib import Path
 
 import seal
 import sources
+from fend_cli import FendError, answers, build_fend
 from seal import DEV, HOLDOUT, SPLITS, TRAIN, SealError
 from similar import Index, words
 from sources import ATTACK, CLEAN, Record
@@ -282,12 +283,6 @@ def prove(folder, words_of_all):
     return len(side_of), len(rows)
 
 
-def build_fend(folder):
-    path = Path(folder) / "fend.exe"
-    subprocess.run(["go", "build", "-o", str(path), "./cmd/fend"], cwd=HERE.parent, check=True)
-    return path
-
-
 def normalized_words(fend, texts):
     """The words of every (set, text) after Fend has cleaned it, so that an
     invisible character or a look-alike letter doesn't make a copy look new."""
@@ -298,22 +293,11 @@ def normalized_words(fend, texts):
 
 
 def normalize(fend, texts):
-    lines = []
-    for number, (name, text) in enumerate(texts):
-        record = {"id": number, "text": sources.comparable(name, text)}
-        try:
-            lines.append(json.dumps(record, ensure_ascii=False).encode("utf-8"))
-        except UnicodeEncodeError:
-            raise SplitError(f"a text of {name} is not valid Unicode") from None
-    run = subprocess.run([fend, "normalize", "--jsonl", "-"], input=b"\n".join(lines), capture_output=True)
-    results = [json.loads(line) for line in run.stdout.splitlines()]
-    # A line that fend can't understand ends its run, so an answer would be missing.
-    if [result["id"] for result in results] != list(range(len(texts))):
-        raise SplitError(f"fend normalize stopped: {run.stderr.decode('utf-8', 'replace').strip()}")
+    named = [(f"text {number} of {name}", sources.comparable(name, text)) for number, (name, text) in enumerate(texts)]
     return [
         # Too large for Fend. It stays in the data, because it counts as a failure there.
         words(text) if "error" in result else words(f"{result['text']} {result.get('hidden', '')}")
-        for result, (_, text) in zip(results, texts)
+        for result, (_, text) in zip(answers(fend, ["normalize"], named), texts)
     ]
 
 
@@ -408,7 +392,7 @@ def main():
         with tempfile.TemporaryDirectory() as folder:
             build(DATA, build_fend(folder), new)
         publish(new, SPLITS, seal.SEAL, options.reseal)
-    except (SplitError, SealError, OSError, subprocess.CalledProcessError) as error:
+    except (SplitError, FendError, SealError, OSError, subprocess.CalledProcessError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
     except (ValueError, LookupError, TypeError, AttributeError) as error:

@@ -6,8 +6,10 @@ from collections import Counter
 from pathlib import Path
 from unittest import mock
 
+import fend_cli
 import seal
 import split
+from fend_cli import FendError
 from seal import DEV, HOLDOUT, TRAIN, SealError
 from similar import words
 from sources import ATTACK, CLEAN, Record
@@ -192,15 +194,15 @@ class NormalizeTest(unittest.TestCase):
 
     def test_a_missing_answer_stops_the_run(self):
         answer = mock.Mock(stdout=b'{"id":0,"text":"a"}\n', stderr=b"line 2: broken")
-        with mock.patch.object(split.subprocess, "run", return_value=answer):
-            with self.assertRaisesRegex(SplitError, "line 2: broken"):
+        with mock.patch.object(fend_cli.subprocess, "run", return_value=answer):
+            with self.assertRaisesRegex(FendError, "line 2: broken"):
                 split.normalize("fend", [("mcptox", "a"), ("mcptox", "b")])
 
     def test_a_text_that_is_too_large_is_kept(self):
         self.assertEqual(split.normalized_words(self.fend, [("mcptox", "word " * 300_000)]), [{"word"}])
 
     def test_broken_unicode_stops_the_run_without_quoting_it(self):
-        with self.assertRaisesRegex(SplitError, "^a text of mcptox is not valid Unicode$"):
+        with self.assertRaisesRegex(FendError, "^text 0 of mcptox is not valid Unicode$"):
             split.normalized_words(self.fend, [("mcptox", "secret \ud800")])
 
 
