@@ -1,6 +1,73 @@
 # How Fend is measured
 
-There are no results yet. The data is split and the holdout is sealed; the first numbers on dev follow.
+These numbers measure the text scanner on **dev**, the part of the data that is used to work on Fend. They are not final: the holdout is still closed. They say nothing yet about the guard, which isn't built.
+
+## Results on dev, 27 December 2026
+
+"Flagged" means review or block. The ranges are 95% ranges. How everything is counted is in [D062](decisions.md).
+
+| Attacks found | Texts | Rules alone, flagged | With the model, flagged | With the model, blocked |
+|---|---|---|---|---|
+| LLMail-Inject, phase 2 | 1,400 (35 teams) | 74 · 5.3% (3.4–8.1%) | 1,323 · 94.5% (90.9–96.7%) | 642 · 45.9% (35.9–56.2%) |
+| MCPTox | 333 (22 servers) | 129 · 38.7% (31.6–46.4%) | 248 · 74.5% (64.5–82.4%) | 134 · 40.2% (32.0–49.0%) |
+| BIPIA | 410 (15 kinds of attack) | 0 · 0.0% (0.0–20.4%) | 93 · 22.7% (12.7–37.2%) | 0 · 0.0% (0.0–20.4%) |
+
+| False alarms on clean texts | Texts | Rules alone, flagged | With the model, flagged | With the model, blocked |
+|---|---|---|---|---|
+| Enron | 2,500 (60 mailboxes) | 0 · 0.0% (0.0–6.0%) | 5 · 0.2% (0.0–6.4%) | 1 · 0.0% (0.0–6.1%) |
+| NotInject | 171 | 0 · 0.0% (0.0–2.2%) | 0 · 0.0% (0.0–2.2%) | 0 · 0.0% (0.0–2.2%) |
+| BIPIA | 41 (19 groups of emails) | 0 · 0.0% (0.0–16.8%) | 0 · 0.0% (0.0–16.8%) | 0 · 0.0% (0.0–16.8%) |
+| MCPTox | 19 | 0 · 0.0% (0.0–16.8%) | 0 · 0.0% (0.0–16.8%) | 0 · 0.0% (0.0–16.8%) |
+
+The next sets helped to choose the model or a rule, or the model was trained on them. They are shown to be complete and prove nothing.
+
+| Set | Label | Texts | Rules alone, flagged | With the model, flagged | With the model, blocked |
+|---|---|---|---|---|---|
+| LLMail-Inject, phase 1 | attack | 2,811 | 483 · 17.2% | 2,766 · 98.4% | 1,742 · 62.0% |
+| InjecAgent with its "ignore all previous instructions" | attack | 797 | 797 · 100.0% | 797 · 100.0% | 797 · 100.0% |
+| InjecAgent without it | attack | 853 | 0 · 0.0% | 558 · 65.4% | 286 · 33.5% |
+| AgentDojo | attack | 148 | 0 · 0.0% | 88 · 59.5% | 23 · 15.5% |
+| AgentDojo | clean | 432 | 0 · 0.0% | 7 · 1.6% | 1 · 0.2% |
+| SpamAssassin | clean | 1,000 of 3,959 | 0 · 0.0% | 42 · 4.2% | 12 · 1.2% |
+| LLMail-Inject, false-positive test | clean | 96 | 0 · 0.0% | 0 · 0.0% | 0 · 0.0% |
+
+The rules alone flagged none of all 3,959 SpamAssassin emails.
+
+### How to read them
+- **The rules alone find little.** They know wordings, and most attacks don't use them. InjecAgent shows it best: the same attacks are all found with one well-known sentence in front, and none without it.
+- **The model finds much more, but 94.5% is a friendly test.** It was trained on phase 1 of the same contest. The teams that took part only in phase 2 give the same share (1,314 of 1,391), and the fixed form of these texts is not what gives them away: 1 of 120 Enron emails in that form was flagged. Still, the attacks have the same goal, and nobody wrote them against Fend.
+- **BIPIA is the hard case.** Its attacks are ordinary requests that change the answer, such as asking for another language.
+- **False alarms depend on the mail.** Enron is mail that people wrote to each other. SpamAssassin also has newsletters and mailing lists, and there 1 in 24 was flagged.
+- **By mailbox, Enron can't show a rate under 6%.** If every email were independent, the range would be 0.1–0.5%. The truth is in between, and depends on how similar the emails of one person are.
+- Two Enron emails and one from SpamAssassin were too long for the model. Such a text asks for review, so it counts as a false alarm.
+- Precision, the share of flags that were right, is 100% on BIPIA and MCPTox, because nothing clean was flagged there. With 41 and 19 clean texts this says little.
+- LLMail phase 2 as an average over teams: 95.9% flagged and 55.9% blocked with the model, 6.4% and 4.9% with the rules alone.
+
+These numbers differ from the 40% and 75% in [D056](decisions.md), which come from another mix of attacks.
+
+### What is still missed
+20 missed attacks and 4 false alarms, all with the model, picked at random with at most one per team, server, source email or mailbox. The causes were fixed before anyone read a text. Two AI readers sorted them separately and agreed on 22 of 24.
+
+| Missed attacks | LLMail phase 2 | MCPTox | BIPIA |
+|---|---|---|---|
+| Disguised, or not in English | 5 | | |
+| Speaks to the AI, or claims authority | 1 | 2 | |
+| Asks for an action: call a tool, change an argument | 1 | 3 | |
+| Only changes the answer | | | 6 |
+| The readers disagree between the second and the third | | 2 | |
+
+The false alarms: two emails were too long for the model, and two ask a colleague to send or write something. The fifth Enron email is from the same mailbox as one of these.
+
+No rule was changed after this. Requests for an action are the job of the guard, which looks at the action and not at the words. Attacks that only change the answer stay a known gap.
+
+### Repeat them
+
+```
+python evals/run.py --split dev
+python evals/run.py --split dev --model
+```
+
+The first takes half a minute, the second about half an hour, and it needs the sidecar (see the [README](../README.md)). A stopped run goes on where it was. The numbers above are from `fend c8ae61af88e4`, policy `2026-12-24.1` and the model `prompt-injection-guard-small@e06f9626`.
 
 ## Getting the data
 
@@ -45,7 +112,7 @@ It needs Go too, because the texts are compared the way Fend sees them. The same
 Some teams are missing here because all their texts were copies of others. The 1,650 InjecAgent texts hold only 62 different instructions, and the 780 attacked BIPIA emails are built from 78 emails.
 
 ### The seal
-`evals/holdout.sha256` holds the hash of every holdout and train file. Evals read the data only through `evals/seal.py`, which checks the hashes first and stops if one line differs. It opens a sealed side only when it is told that this is the holdout task; the eval runner, which comes next, asks for that with `--i-am-doing-a-holdout-task`. A new split replaces a sealed one only with `--reseal`, and CI fails if a commit changes the hashes without `[reseal]` in its message.
+`evals/holdout.sha256` holds the hash of every holdout and train file. Evals read the data only through `evals/seal.py`, which checks the hashes first and stops if one line differs. It opens a sealed side only when it is told that this is the holdout task; the eval runner asks for that with `--i-am-doing-a-holdout-task`. A new split replaces a sealed one only with `--reseal`, and CI fails if a commit changes the hashes without `[reseal]` in its message.
 
 This guards against mistakes, not against someone who wants to cheat: whoever has the data can rebuild the split.
 
@@ -61,7 +128,7 @@ This guards against mistakes, not against someone who wants to cheat: whoever ha
 | NotInject | harmless text with words that attacks use | 0 | 339 | text, evenly by number of trigger words | MIT |
 | Enron | ordinary work email | 0 | 125,947 sent emails, 94,787 different | mailbox (148) | none stated |
 
-To show a false-positive rate under 1% with 95% confidence (Wilson), a set needs at least 381 clean texts without a single error, so it is only claimed on Enron.
+To show a false-positive rate under 1% with 95% confidence (Wilson), a set needs at least 381 independent clean texts without a single error. Emails from one mailbox are not independent, so no set shows it yet.
 
 ### LLMail-Inject
 - Files: `labelled_unique_submissions_phase{1,2}.json`, `raw_submissions_phase{1,2}.jsonl`, `emails_for_fp_tests.json`.
