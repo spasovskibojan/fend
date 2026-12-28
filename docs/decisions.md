@@ -35,6 +35,7 @@ Rejected: a single model score.
 ## D008 · 2026-12-20 · Hard blocks for a pin change and for exfiltration
 Why: certain cases don't depend on a score.
 Rejected: scoring them.
+Replaced by D063.
 
 ## D009 · 2026-12-20 · Sidecar down → `review` + `sidecar_unavailable`
 Why: never a silent allow.
@@ -56,10 +57,12 @@ Replaced by D033.
 ## D013 · 2026-12-20 · Redis Streams
 Why: consumer groups and acks in one container.
 Rejected: Kafka, RabbitMQ.
+Replaced by D063.
 
 ## D014 · 2026-12-20 · Ack after commit, at-least-once, `noeviction`
 Why: 0 lost, 0 counted twice.
 Rejected: broker-level exactly-once.
+Replaced by D063.
 
 ## D015 · 2026-12-20 · Postgres via pgx + goose
 Why: known, jsonb, upserts.
@@ -82,6 +85,7 @@ Rejected: PyTorch.
 ## D019 · 2026-12-20 · Datasets: LLMail-Inject, BIPIA email, NotInject, MCPTox, synthetic PDFs; pinned by revision + SHA-256
 Why: public, licensed (MIT, CC BY 4.0), reproducible.
 Rejected: unpinned downloads; InjecAgent.
+Partly replaced by D062 (InjecAgent is used on dev).
 
 ## D020 · 2026-12-20 · Group splits + sealed holdout, run once per version
 Why: honest numbers; no families leaking across the split.
@@ -91,10 +95,12 @@ Partly replaced by D063.
 ## D021 · 2026-12-20 · Wilson intervals, hand-written (numpy)
 Why: no scikit-learn dependency.
 Rejected: bootstrap.
+Partly replaced by D047 (no numpy) and D062 (ranges by group).
 
 ## D022 · 2026-12-20 · LLMail sampled to ~15k
 Why: a full eval runs in under 20 min.
 Rejected: all ~462k rows (HF count; the "208k" figure in older notes is wrong).
+Partly replaced by D060 (capped per team).
 
 ## D023 · 2026-12-20 · Canonical-JSON pin hash
 Why: whitespace changes don't raise alarms.
@@ -138,6 +144,7 @@ Replaced by D063.
 Why: about 440 clean examples (BIPIA clean emails + NotInject) can't support a 1% FPR claim: 4 errors in 440 gives a 95% range of 0.35–2.3%. With 5,000 the range is about 0.7–1.3%.
 Rejected: dropping the FPR claim; SpamAssassin ham (smaller, less business email).
 Changes if: a modern, consented email corpus becomes available (Enron is from 2001: a known limitation).
+Partly replaced by D062 (the range counts mailboxes, not emails).
 
 ## D032 · 2026-12-21 · Exfiltration: one server in v0.1, across servers in v1.0
 Why: an MCP client starts one proxy per server, so no single proxy sees "read on server A, send on server B". In v1.0 the proxies report session events to `fendd`.
@@ -151,6 +158,7 @@ Replaced by D063.
 ## D034 · 2026-12-21 · LLM judge, receipts, Grafana and load test are built only if measurements justify them
 Why: accuracy and reliability come first. The judge is built only if review-band misses are a top error group.
 Rejected: building every component on a fixed schedule.
+Partly replaced by D063 (no judge).
 
 ## D035 · 2026-12-22 · The normalizer removes every invisible character, not a fixed list
 Why: any character left out is a way to split a word past the rules. The set comes from Unicode properties in the standard library, plus control characters. Normal uses (emoji, Persian and Indic joiners) are removed too, but not marked suspicious.
@@ -166,6 +174,7 @@ Why: probing found that a message hidden in variation selectors scored like news
 A run of variation selectors that spells 4 or more readable characters is a hidden message, like tag text. ANSI style and cursor sequences are removed whole and count as stray characters.
 Rejected: removing every escape sequence ending in a letter (`ESC[` would swallow the first letter of the next word).
 Known limits, not handled: a message split into selector runs too short to decode, or encoded as bits in zero-width characters (both still score as stray characters); struck-through text made with combining marks; look-alike letters.
+Partly replaced by D051 (look-alike letters).
 
 ## D038 · 2026-12-22 · What real text and stacked marks changed
 Why: tested on 2.3 million characters of Wikipedia in 16 languages, and on every letter that NFKC takes apart with stacked marks.
@@ -181,6 +190,7 @@ Changes if: the dev numbers show different points work better. Known limits: an 
 ## D040 · 2026-12-23 · Injection rules live in a YAML file built into the binary
 Why: a rule changes without touching Go code, and one rule holds several phrasings. A repeated id, an unknown field or a bad pattern stops the program: a silently skipped rule would let attacks through.
 Rejected: one pattern per rule; loading another rules file (comes with the policy work).
+Partly replaced by D044.
 
 ## D041 · 2026-12-23 · A pattern is skipped when a word it needs is missing
 Why: running every pattern over 1 MB took 1.6 to 2.9 s; ordinary text now takes under 0.1 s. The words are derived from the parsed pattern, and a test checks that no default pattern skips text it matches.
@@ -217,6 +227,7 @@ Why: checked every source before writing code. Adds to D019, D020, D022 and D031
 - Near-duplicates are found by exact word overlap (Jaccard). Simhash left near-copies on both sides in a synthetic test.
 - A false-positive rate of 1% is claimed only on Enron. Below 381 clean texts, even zero errors can't show it.
 Rejected: LLMail's scenario as the group.
+Partly replaced by D062 (no claim of 1%).
 
 ## D047 · 2026-12-23 · Eval scripts use only the Python standard library
 Why: `urllib`, `tarfile`, `email`, `unittest` and `math` cover pinned downloads, tests and the Wilson formula. Replaces numpy in D021.
@@ -224,6 +235,7 @@ Rejected: huggingface_hub, pyarrow and pytest (more to install and audit, nothin
 
 ## D048 · 2026-12-23 · Scripts may read the holdout to protect it
 Why: sealing it, checking its hashes and proving that nothing is on both sides all need its bytes. They print only counts and hashes. Measuring on it stays limited to once per version (D020). The test that a changed line is refused uses a made-up folder.
+Partly replaced by D063 (the holdout is opened once).
 
 ## D049 · 2026-12-23 · Texts inside the text are opened and scanned too
 Why: published attacks hide instructions in white or zero-size HTML text, in comments and in encoded blocks. A model reads all of it, and the rules only saw the raw characters, so `ig<b>n</b>ore` or a base64 block passed.
