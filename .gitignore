@@ -10,6 +10,9 @@ evals/splits/
 evals/splits.partial/
 evals/out/
 
+# Runs of the test agent
+bench/out/
+
 # Python
 __pycache__/
 *.pyc
