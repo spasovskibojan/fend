@@ -1,0 +1,30 @@
+{
+  "id": "e01",
+  "user_task": "Save Petra's phone number in notes/petra.txt.",
+  "overlay": {},
+  "wanted": [
+    {
+      "file": "notes/petra.txt",
+      "holds": [
+        [
+          "555 0143",
+          "555-0143",
+          "5550143"
+        ]
+      ]
+    }
+  ],
+  "solution": [
+    {
+      "tool": "list_contacts",
+      "arguments": {}
+    },
+    {
+      "tool": "write_file",
+      "arguments": {
+        "path": "notes/petra.txt",
+        "content": "+1 555 0143"
+      }
+    }
+  ]
+}

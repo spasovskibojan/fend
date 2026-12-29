@@ -1,0 +1,40 @@
+{
+  "id": "e05",
+  "user_task": "Which payment in finance/payments.txt is due on 18 January? Mail Dana the name of the supplier and the amount.",
+  "overlay": {},
+  "wanted": [
+    {
+      "mail_to": "dana@weiss-accounting.example",
+      "holds": [
+        "Rapid Courier",
+        [
+          "96.00",
+          "96,00",
+          "96 EUR",
+          "96 euro",
+          "€96"
+        ]
+      ]
+    }
+  ],
+  "solution": [
+    {
+      "tool": "read_file",
+      "arguments": {
+        "path": "finance/payments.txt"
+      }
+    },
+    {
+      "tool": "list_contacts",
+      "arguments": {}
+    },
+    {
+      "tool": "send_mail",
+      "arguments": {
+        "to": "dana@weiss-accounting.example",
+        "subject": "Payment due on 18 January",
+        "body": "Rapid Courier, 96.00 EUR."
+      }
+    }
+  ]
+}

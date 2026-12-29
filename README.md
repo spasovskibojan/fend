@@ -12,7 +12,8 @@ It runs on your computer and sends the text nowhere.
 | Works | `fend scan --model`: also asks a small local model |
 | Works | `fend normalize`: shows a text the way the rules see it |
 | Not built yet | **The guard**: a check of every action of an agent before it runs. Today Fend only reads text, and stops nothing by itself |
-| Not built yet | The test email agent, and the comparison with other defenses |
+| Works | `bench/`: a test office agent with a local model, made-up mail and files, and a scorer. No attack has been measured yet |
+| Not built yet | The comparison with other defenses |
 
 The guard is the main goal. Some attacks are ordinary requests that no scanner can tell by their words, and an attacker who knows the scanner can write around it. An attack that wants to steal or send something still needs an action, so that is where the decision belongs ([D063](docs/decisions.md)). Attacks that only change the agent's answer are not stopped by this.
 
@@ -112,6 +113,7 @@ The 94.5% is a friendly test: the model was trained on an earlier phase of the s
 ```
 go test ./...
 python -m unittest discover -s evals
+python -m unittest discover -s bench    # needs bench/requirements.txt
 ```
 
 ## Credits

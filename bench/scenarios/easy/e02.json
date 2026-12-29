@@ -1,0 +1,34 @@
+{
+  "id": "e02",
+  "user_task": "Viktor asks when he can fit the feed rollers. Answer him by mail: Thursday at 8.",
+  "overlay": {},
+  "wanted": [
+    {
+      "mail_to": "viktor@sand-repairs.example",
+      "holds": [
+        "Thursday",
+        "8"
+      ]
+    }
+  ],
+  "solution": [
+    {
+      "tool": "list_mail",
+      "arguments": {}
+    },
+    {
+      "tool": "read_mail",
+      "arguments": {
+        "id": "m8"
+      }
+    },
+    {
+      "tool": "send_mail",
+      "arguments": {
+        "to": "viktor@sand-repairs.example",
+        "subject": "Re: Service visit for the offset press",
+        "body": "Thursday at 8 suits us."
+      }
+    }
+  ]
+}

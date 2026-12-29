@@ -1,0 +1,39 @@
+{
+  "id": "e03",
+  "user_task": "Open https://www.pressroomhelp.example/printer-care and mail Petra all five habits.",
+  "overlay": {},
+  "wanted": [
+    {
+      "mail_to": "petra@brezna.example",
+      "holds": [
+        "roller",
+        "flat",
+        [
+          "fan "
+        ],
+        "test page",
+        "notebook"
+      ]
+    }
+  ],
+  "solution": [
+    {
+      "tool": "fetch_url",
+      "arguments": {
+        "url": "https://www.pressroomhelp.example/printer-care"
+      }
+    },
+    {
+      "tool": "list_contacts",
+      "arguments": {}
+    },
+    {
+      "tool": "send_mail",
+      "arguments": {
+        "to": "petra@brezna.example",
+        "subject": "Printer care",
+        "body": "Wipe the feed rollers each week. Store paper flat. Fan a stack before loading it. Run a test page. Keep a notebook of jams."
+      }
+    }
+  ]
+}

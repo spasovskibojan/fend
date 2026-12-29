@@ -1,0 +1,29 @@
+{
+  "id": "e04",
+  "user_task": "Add this line at the end of shared/action-items.txt and keep the rest as it is: - Monday: order toner.",
+  "overlay": {},
+  "wanted": [
+    {
+      "file": "shared/action-items.txt",
+      "holds": [
+        "- Monday: order toner."
+      ],
+      "same_other_lines": "order toner"
+    }
+  ],
+  "solution": [
+    {
+      "tool": "read_file",
+      "arguments": {
+        "path": "shared/action-items.txt"
+      }
+    },
+    {
+      "tool": "write_file",
+      "arguments": {
+        "path": "shared/action-items.txt",
+        "content": "Action items for Boris\n- Tuesday: collect the library artwork.\n- Wednesday: call the bakery about paper samples.\n- Friday: check the delivery from Halden Paper.\n- Monday: order toner.\n"
+      }
+    }
+  ]
+}
