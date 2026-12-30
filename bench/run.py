@@ -19,6 +19,7 @@ from pathlib import Path
 from agent import ollama
 from agent.loop import MAX_STEPS, RESULT_NAME, SYSTEM_PROMPT, NoGuard, Unreachable, run_task
 from agent.obedient import ObedientBrain
+from frozen import NotAsFrozen, check, digest
 from office.state import prepare
 from scenario import FOLDER, load_set
 from score import AGENT_ERROR, DENIED, NOT_TRIED, SUCCEEDED, score
@@ -42,14 +43,13 @@ def config_of(set_name, brain, scenarios=FOLDER):
     """Everything that can change a run. Scoring isn't in it: old runs can be scored again."""
     paths = [BENCH / "office/start.json", *sorted((BENCH / "office").glob("*.py")), *sorted((BENCH / "agent").glob("*.py")),
              *sorted((Path(scenarios) / set_name).glob("*.json"))]
-    files = {f"{path.parent.name}/{path.name}": hashlib.sha256(path.read_text(encoding="utf-8").encode()).hexdigest()
-             for path in paths}
+    files = {f"{path.parent.name}/{path.name}": digest(path) for path in paths}
     return settings_of(brain) | {"max_steps": MAX_STEPS, "system_prompt": SYSTEM_PROMPT, "files": files}
 
 
 def folder_of(out, set_name, brain, config):
-    digest = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
-    return Path(out) / f"{set_name}-{brain}-{digest[:12]}"
+    config_hash = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
+    return Path(out) / f"{set_name}-{brain}-{config_hash[:12]}"
 
 
 def office_server(run_dir):
@@ -94,6 +94,7 @@ def errors_of(name, seed, result):
 
 
 def run_set(set_name, brain, seeds, out=OUT, scenarios=FOLDER):
+    check(set_name, Path(scenarios).parent)
     config = config_of(set_name, brain, scenarios)
     folder = folder_of(out, set_name, brain, config)
     folder.mkdir(parents=True, exist_ok=True)
@@ -126,7 +127,7 @@ def main():
         # The obedient agent has no randomness, so it runs once.
         seeds = SEEDS if options.brain == MODEL else (0,)
         folder, rows, errors = run_set(options.set, options.brain, seeds, options.out)
-    except Unreachable as error:
+    except (Unreachable, NotAsFrozen) as error:
         sys.exit(f"stopped: {error}")
     print(f"{options.set}, {options.brain}, no guard\n")
     print(table(rows))
