@@ -22,12 +22,14 @@ const usage = `Usage: fend <command>
 Commands:
   scan        Check text for prompt injection
   normalize   Show text the way the rules see it
+  guard       Check an action of an agent before it runs
   version     Print the Fend version
 
 fend scan      [--model] [--json] (--text "..." | file | -)
 fend scan      [--model] --jsonl (file | -)
 fend normalize (--text "..." | file | -)
 fend normalize --jsonl (file | -)
+fend guard     --tools FILE --state DIR
 
 "-" reads standard input. --jsonl reads one {"id": ..., "text": ...} per line
 and writes one result per line. In Windows PowerShell give a file name, not "-":
@@ -36,7 +38,11 @@ its pipe turns hidden characters into "?" before fend can see them.
 --model also asks the model in sidecar/, which has to be running. Without it only
 the rules are used, and they know wordings, not meaning.
 
-Exit codes: 0 allow, 1 review or block, 2 usage or error.
+guard reads one Claude Code hook event from standard input and answers in the
+same format: {} when it has nothing against the action, or a question.
+
+Exit codes: 0 allow, 1 review or block, 2 usage or error. guard uses 0 for every
+answer, and 2 when the action must not run.
 `
 
 // streams are where a command reads its input and writes its results.
@@ -62,6 +68,8 @@ func run(args []string, std streams) int {
 		return runScan(rest, std)
 	case "normalize":
 		return runNormalize(rest, std)
+	case "guard":
+		return runGuard(rest, std)
 	case "version":
 		fmt.Fprintf(std.out, "fend %s\n", version)
 		return exitOK

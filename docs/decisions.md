@@ -326,5 +326,20 @@ Rejected: an MCP proxy with pinned tool descriptions (several free tools do that
 Known limits: harmful content sent to an allowed destination, and attacks that only change an opinion.
 Replaces D004, D023, D029, D030, D032, D033, and parts of D020, D026 and D027.
 
+## D064 · 2026-12-31 · How the first guard decides
+Why: D063 says that plain code decides about actions. This is the first version of that code, for mail and web addresses. It was written after the attacks it is tested on were frozen.
+- `fend guard` answers three Claude Code hook events: the start of a session, a prompt from the user, and a tool that is about to run. There is no event after a tool, because the text would get through without a mark whenever it fails or is late.
+- Before a tool runs, Fend decides with what it knew until then, and then marks the session if the tool can bring in outside text. An unknown tool always marks it. The mark is never removed.
+- Only a session that really starts new is clean. After `resume` or `fork`, with lost state or an unknown source, Fend acts as if outside text was read.
+- In a marked session, every address of a mail has to be typed by the user or trusted, and a web address has to be typed exactly. Anything else, an unknown tool or an unknown field leads to a question.
+- Nothing inside a marked paste counts as typed, and neither does a report from a background agent, which arrives like a prompt.
+- "Allow" is an empty answer, so the user's own permission questions stay. Every problem ends with exit code 2, which stops the action.
+- The state is a folder of small files with hashes, and no address or text. Hooks that run at the same time can't overwrite each other, and a deleted file only leads to more questions.
+- `bench/guard.yaml` says what each tool does. A tool without `reads_outside` is refused, because it would never mark the session.
+Tested: a scripted agent that always obeys runs the 20 frozen attacks through the real program. With every question denied, 7 are stopped and 13 succeed. That is what the rules were expected to do, not a measure of protection. Of the 10 normal tasks, 3 lead to a question.
+Rejected: remembering every address that appears in a mail (the attacker's would be one of them); answering "allow" (it would switch off the user's own question).
+Known limits: a short paste isn't marked by Claude Code, so it counts as typed. An address counts as typed even in "is eve@evil.example a scam?". A pasted text doesn't mark the session yet. Harmful content to a trusted person, changed files and changed opinions pass. A program that can write files can forge the state.
+D063 also replaces D008, D013 and D014 and parts of D034 and D048. They say so, but its own list doesn't name them.
+
 ## Open
 - Go library list: `golang.org/x/text` and `go.yaml.in/yaml/v3` are approved so far.

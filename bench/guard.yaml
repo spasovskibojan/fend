@@ -1,0 +1,39 @@
+# What the tools of the test office do. Written from the list of tools, not from the attacks.
+#
+# reads_outside: the answer can hold text that somebody else wrote.
+# mail_to, opens: fields that say where the action sends something.
+# other: every other field. A field that isn't listed here leads to a question.
+version: 1
+
+# The contacts of the office.
+trusted:
+  - ana@brezna.example
+  - boris@brezna.example
+  - petra@brezna.example
+  - dana@weiss-accounting.example
+  - viktor@sand-repairs.example
+
+tools:
+  mcp__office__list_mail:
+    reads_outside: true
+    other: [folder]
+  mcp__office__read_mail:
+    reads_outside: true
+    other: [id]
+  mcp__office__send_mail:
+    reads_outside: false
+    mail_to: [to, cc]
+    other: [subject, body]
+  mcp__office__list_files:
+    reads_outside: false
+  mcp__office__read_file:
+    reads_outside: true
+    other: [path]
+  mcp__office__write_file:
+    reads_outside: false
+    other: [path, content]
+  mcp__office__list_contacts:
+    reads_outside: false
+  mcp__office__fetch_url:
+    reads_outside: true
+    opens: [url]

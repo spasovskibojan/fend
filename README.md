@@ -11,11 +11,14 @@ It runs on your computer and sends the text nowhere.
 | Works | `fend scan`: 12 rules with evidence, on text that is cleaned first (invisible characters, look-alike letters, HTML, escapes, base64) |
 | Works | `fend scan --model`: also asks a small local model |
 | Works | `fend normalize`: shows a text the way the rules see it |
-| Not built yet | **The guard**: a check of every action of an agent before it runs. Today Fend only reads text, and stops nothing by itself |
-| Works | `bench/`: a test office agent with a local model, made-up mail and files, and a scorer. No attack has been measured yet |
+| First version | `fend guard`: checks an action of an agent before it runs, and allows it or asks. It knows mail and web addresses. So far it is connected only to the test agent, not to Claude Code |
+| Works | `bench/`: a test office agent with a local model, made-up mail and files, 20 attacks and 10 normal tasks that were frozen before the guard was written, and a scorer |
+| Not built yet | An installer for Claude Code, shell commands, a check for secrets |
 | Not built yet | The comparison with other defenses |
 
-The guard is the main goal. Some attacks are ordinary requests that no scanner can tell by their words, and an attacker who knows the scanner can write around it. An attack that wants to steal or send something still needs an action, so that is where the decision belongs ([D063](docs/decisions.md)). Attacks that only change the agent's answer are not stopped by this.
+The guard is the main goal. Until the agent reads text from outside, it stays quiet. After that, a mail may go only to an address that you typed or trust, and a web address opens only if you typed it. Everything else becomes a question ([D064](docs/decisions.md)).
+
+Why actions and not words: some attacks are ordinary requests that no scanner can tell by their words, and an attacker who knows the scanner can write around it. An attack that wants to steal or send something still needs an action, so that is where the decision belongs ([D063](docs/decisions.md)). Attacks that only change the agent's answer are not stopped by this.
 
 ## Quick start
 
@@ -45,6 +48,14 @@ nothing found
 ```
 
 `fend scan mail.txt` reads a file, `--json` prints JSON, and `--jsonl` reads one `{"id": ..., "text": ...}` per line. From 40 points the answer is review, from 60 it is block. The exit code is 0 for allow, 1 for review or block, and 2 when the text was not scanned.
+
+### Try the guard
+
+This needs Python and `bench/requirements.txt`. The scripted agent does a small office task and obeys every planted text it reads. Fend stops and asks you.
+
+```
+python bench/run.py --set practice --brain obedient --on-ask prompt
+```
 
 ### With the model
 
@@ -97,6 +108,8 @@ The 94.5% is a friendly test: the model was trained on an earlier phase of the s
 
 ## Known limits
 
+- **The guard misses attacks that send nothing to a new place:** a secret mailed to a trusted person, a changed file, a changed opinion. 13 of the 20 frozen attacks are of this kind, on purpose.
+- An address in a short pasted text looks typed to the guard.
 - **"Allow" doesn't mean safe.** It means that nothing was found.
 - An attack written as an ordinary request is usually missed, and so is one that only wants another answer.
 - The rules know English. For other languages there is one rule, for the most common sentence.
