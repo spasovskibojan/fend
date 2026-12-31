@@ -274,6 +274,9 @@ class KilledServerTest(RunTest):
             server.wait()
             with contextlib.suppress(OSError):
                 server.stdin.close()
+            # On Windows a venv's python.exe only starts the real one, which ends a
+            # moment later and holds the record until then. Its output ends with it.
+            server.stdout.read()
         self.assertEqual([action["tool"] for action in read_record(self.run_dir)], ["list_files"])
 
 
